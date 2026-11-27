@@ -15,6 +15,7 @@ const categoryIcons = {
   'Animals & Pets': PawPrint, 'Jobs': BriefcaseBusiness,
   'CVs & Employment': FileUser, 'Business & Industry': Factory
 };
+const regions=['Ahafo','Ashanti','Bono','Bono East','Central','Eastern','Greater Accra','North East','Northern','Oti','Savannah','Upper East','Upper West','Volta','Western','Western North'];
 const money = n => 'GH₵ ' + Number(n || 0).toLocaleString('en-GH');
 const conditionLabels = {
   brand_new: 'Brand new', like_new: 'Like new', used: 'Used',
@@ -65,7 +66,7 @@ function AuthModal({ onClose, onNotice }) {
     finally{setBusy(false);}
   }
   return <div className="overlay" onClick={onClose}><form className="modal auth-modal" onClick={e=>e.stopPropagation()} onSubmit={handleSubmit}>
-    <button type="button" className="close" onClick={onClose}><X/></button>
+    <button type="button" className="close" disabled={busy} onClick={onClose}><X/></button>
     <div className="eyebrow dark">YOUR MERK ACCOUNT</div><h2>{pendingPhone?'Verify your phone':mode==='register'?'Join MERK':'Welcome back'}</h2>
     <p className="muted">Create an account or sign in to Ghana’s marketplace.</p>
     {!pendingPhone&&<>
@@ -83,6 +84,7 @@ function AuthModal({ onClose, onNotice }) {
   </form></div>;
 }
 
+function PhotoPreview({file,onRemove,busy}){const [url,setUrl]=useState('');useEffect(()=>{const u=URL.createObjectURL(file);setUrl(u);return()=>URL.revokeObjectURL(u);},[file]);return <div><img src={url} alt={file.name}/><button type="button" disabled={busy} onClick={onRemove}>Remove</button></div>;}
 function ListingModal({onClose,onCreated,onNotice,categories}) {
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [photos,setPhotos]=useState([]);
@@ -132,8 +134,8 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
       let cleanup=''; if(created){try{if(paths.length)await checked(supabase.storage.from('listing-images').remove(paths));}catch{cleanup=' Photo cleanup failed.';}try{await checked(supabase.from('listings').delete().eq('id',created));}catch{cleanup+=' Listing cleanup failed; check My listings before retrying.';}} setError((err.message||'Could not submit your listing.')+cleanup);
     } finally {setBusy(false);}
   }
-  return <div className="overlay" onClick={onClose}><form className="modal listing-modal" onClick={e=>e.stopPropagation()} onSubmit={submit}>
-    <button type="button" className="close" onClick={onClose}><X/></button>
+  return <div className="overlay" onClick={()=>{if(!busy)onClose();}}><form className="modal listing-modal" onClick={e=>e.stopPropagation()} onSubmit={submit}>
+    <button type="button" className="close" disabled={busy} onClick={onClose}><X/></button>
     <div className="eyebrow dark">SELL ON MERK</div><h2>Post a real listing</h2>
     <p className="muted">Your listing will be checked by MERK before it appears to buyers.</p>
     <label>Product or service title<input name="title" required minLength="5" maxLength="120" placeholder="e.g. Samsung Galaxy S23"/></label>
@@ -144,11 +146,12 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
     </div>
     <label>Category<select name="category_id" required defaultValue=""><option value="" disabled>Choose a category</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     <div className="two">
-      <label>Region<input name="region" required placeholder="e.g. Greater Accra"/></label>
+      <label>Region<select name="region" required defaultValue=""><option value="" disabled>Choose region</option>{regions.map(r=><option key={r}>{r}</option>)}</select></label>
       <label>City or town<input name="city" required placeholder="e.g. Accra"/></label>
     </div>
     <label>Area or neighbourhood (optional)<input name="area" placeholder="e.g. Madina"/></label>
-    <label className="photo-picker"><span><Camera size={17}/> Product photographs (up to 6)</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>setPhotos(Array.from(e.target.files||[]).slice(0,6))}/><small>{photos.length?`${photos.length} photograph(s) selected`:'JPG, PNG or WEBP. Maximum 10 MB each.'}</small></label>
+    <label className="photo-picker"><span><Camera size={17}/> Product photographs (up to 6)</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={e=>{const incoming=Array.from(e.target.files||[]);e.target.value='';setError('');if(incoming.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>10485760)){setError('Choose JPG, PNG or WEBP files up to 10 MB each.');return;}if(photos.length+incoming.length>6){setError('Maximum six photos. Remove a photo before adding more.');return;}setPhotos(old=>[...old,...incoming]);}}/><small>{photos.length?`${photos.length} photograph(s) selected`:'JPG, PNG or WEBP. Maximum 10 MB each.'}</small></label>
+    <div className="photo-previews">{photos.map((file,i)=><PhotoPreview key={`${file.name}-${i}`} file={file} onRemove={()=>setPhotos(old=>old.filter((_,j)=>j!==i))} busy={busy}/>)}</div>
     {error&&<div className="auth-error" role="alert">{error}</div>}
     <button className="sell submit" type="submit" disabled={busy||categories.length===0}>{busy?'Submitting your listing…':'Submit for review'}</button>
   </form></div>;
@@ -163,7 +166,7 @@ function App() {
   async function loadCategories() {
     if(!supabase) return;
     const {data,error}=await supabase.from('categories').select('id,name,slug').eq('is_active',true).order('sort_order');
-    if(error) {setLoadError(error.message);return;}
+    if(error) {setNotice(`Categories: ${error.message}`);return;}
     setCategories(data||[]);
   }
   async function loadListings() {
@@ -203,7 +206,7 @@ function App() {
   return <>
     <header><div className="top wrap"><a className="logo" href="#"><span>MERK</span><b>.</b></a><div className="tagline">Ghana’s marketplace</div><nav><a href="#categories">Categories</a><a href="#listings">Explore</a><a href="#how">How it works</a></nav><div className="actions">{session&&<button className="plain" onClick={()=>setAccount('listings')}>My MERK</button>}<button className="plain signin" onClick={()=>session?logout():setAuthOpen(true)}>{session?'Sign out':'Sign in'}</button><button className="sell" onClick={openSell}><Plus size={17}/> Sell on MERK</button></div><button className="mobile-menu" onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button></div>{menu&&<div className="mobile-nav"><a href="#categories">Categories</a><a href="#listings">Explore</a><a href="#how">How it works</a><button className="plain" onClick={()=>session?logout():setAuthOpen(true)}>{session?'Sign out':'Sign in / Create account'}</button>{session&&<button className="plain" onClick={()=>setAccount('listings')}>My MERK</button>}<button className="plain" onClick={openSell}>Sell on MERK</button></div>}</header>
     <main>
-      <section className="hero"><div className="wrap hero-inner"><div className="eyebrow"><span></span> GHANA’S ONLINE MARKETPLACE</div><h1>Find it. Love it.<br/><em>Make it yours.</em></h1><p>Discover great deals from people and businesses across Ghana. Or turn the things you no longer need into cash.</p><form className="searchbox" onSubmit={e=>{e.preventDefault();document.getElementById('listings').scrollIntoView({behavior:'smooth'});}}><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="What are you looking for today?"/><select value={location} onChange={e=>setLocation(e.target.value)}><option>All Ghana</option><option>Accra</option><option>Kumasi</option><option>Tema</option></select><button type="submit">Search</button></form><div className="hero-foot"><span><ShieldCheck size={16}/> Browse with confidence</span><span><MapPin size={16}/> Across all 16 regions</span><span><Heart size={16}/> Deals worth finding</span></div></div><div className="hero-art"><div className="orb orb1"></div><div className="orb orb2"></div><div className="float-card fc1">📱 <span>Phones & tech</span></div><div className="float-card fc2">🚙 <span>Cars & vehicles</span></div><div className="float-card fc3">🏠 <span>Homes & property</span></div><div className="hero-stamp">GOOD<br/>FINDS<br/><b>LIVE HERE.</b></div></div></section>
+      <section className="hero"><div className="wrap hero-inner"><div className="eyebrow"><span></span> GHANA’S ONLINE MARKETPLACE</div><h1>Find it. Love it.<br/><em>Make it yours.</em></h1><p>Discover great deals from people and businesses across Ghana. Or turn the things you no longer need into cash.</p><form className="searchbox" onSubmit={e=>{e.preventDefault();document.getElementById('listings').scrollIntoView({behavior:'smooth'});}}><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="What are you looking for today?"/><select value={location} onChange={e=>setLocation(e.target.value)}><option>All Ghana</option>{regions.map(r=><option key={r}>{r}</option>)}<option>Accra</option><option>Kumasi</option><option>Tema</option></select><button type="submit">Search</button></form><div className="hero-foot"><span><ShieldCheck size={16}/> Browse with confidence</span><span><MapPin size={16}/> Across all 16 regions</span><span><Heart size={16}/> Deals worth finding</span></div></div><div className="hero-art"><div className="orb orb1"></div><div className="orb orb2"></div><div className="float-card fc1">📱 <span>Phones & tech</span></div><div className="float-card fc2">🚙 <span>Cars & vehicles</span></div><div className="float-card fc3">🏠 <span>Homes & property</span></div><div className="hero-stamp">GOOD<br/>FINDS<br/><b>LIVE HERE.</b></div></div></section>
       <section className="wrap categories" id="categories"><div className="section-head"><div><div className="eyebrow dark">EXPLORE MERK</div><h2>What are you looking for?</h2></div><a href="#listings">Browse all <ArrowRight size={16}/></a></div><div className="cat-grid">{categoryList.map(([name,Icon])=><button className={'cat '+(category===name?'selected':'')} key={name} onClick={()=>{setCategory(category===name?'All categories':name);document.getElementById('listings').scrollIntoView({behavior:'smooth'});}}><span><Icon size={22}/></span><b>{name}</b><small>Explore listings</small></button>)}</div></section>
       <section className="list-section" id="listings"><div className="wrap"><div className="section-head"><div><div className="eyebrow dark">THE LATEST FINDS</div><h2>{category==='All categories'?'Fresh on MERK':category}</h2><p className="muted">Live listings approved for buyers across Ghana.</p></div><div className="filter"><SlidersHorizontal size={16}/><select value={category} onChange={e=>setCategory(e.target.value)}><option>All categories</option>{categories.map(c=><option key={c.id}>{c.name}</option>)}</select><ChevronDown size={14}/></div></div>
         {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice} <X size={15}/></div>}
@@ -215,7 +218,7 @@ function App() {
       <section className="sell-banner"><div className="wrap banner-inner"><div><div className="eyebrow">YOUR NEXT CUSTOMER IS HERE</div><h2>That thing you’re not using?<br/><em>Someone needs it.</em></h2><p>List it on MERK and connect with buyers across Ghana.</p><button className="sell light" onClick={openSell}><Plus size={17}/> Start selling for free</button></div><div className="banner-illustration">📦<span>↗</span></div></div></section>
       <section className="wrap how" id="how"><div className="eyebrow dark">SIMPLE BY DESIGN</div><h2>Good deals. No complicated steps.</h2><div className="steps"><div><span>01</span><h3>Find your thing</h3><p>Search available listings by category and location.</p></div><div><span>02</span><h3>Talk to the seller</h3><p>Ask questions, request details and agree on a fair price.</p></div><div><span>03</span><h3>Make it yours</h3><p>Meet safely, inspect your item and complete your deal directly.</p></div></div></section>
     </main>
-    <footer><div className="wrap footer-inner"><div><a className="logo footlogo" href="#">MERK<b>.</b></a><p>Buy better. Sell faster.<br/>Made for Ghana.</p></div><div><b>Marketplace</b><a href="#categories">Browse categories</a><a href="#listings">Latest listings</a><a href="#listings">Featured finds</a></div><div><b>Help & safety</b><a href="#how">How MERK works</a><a href="#how">Safe buying tips</a><a href="mailto:hello@merkshop.com.gh">Contact</a></div><div><b>Coming soon</b><span>Android app</span><span>iPhone app</span><span>Seller dashboard</span></div></div><div className="wrap copyright">© {new Date().getFullYear()} MERK Marketplace. All rights reserved. <span>Built for Ghana 🇬🇭</span></div></footer>
+    <footer><div className="wrap footer-inner"><div><a className="logo footlogo" href="#">MERK<b>.</b></a><p>Buy better. Sell faster.<br/>Made for Ghana.</p></div><div><b>Marketplace</b><a href="#categories">Browse categories</a><a href="#listings">Latest listings</a><a href="#listings">Featured finds</a></div><div><b>Help & safety</b><a href="#how">How MERK works</a><a href="#how">Safe buying tips</a><a href="mailto:hello@merkshop.com.gh">Contact</a></div><div><b>Coming soon</b><span>Android app</span><span>iPhone app</span></div></div><div className="wrap copyright">© {new Date().getFullYear()} MERK Marketplace. All rights reserved. <span>Built for Ghana 🇬🇭</span></div></footer>
     {detail&&<div className="overlay"><section className="modal listing-modal"><button className="close" onClick={()=>setDetail(null)}>×</button><h2>{detail.title}</h2>{detail.listing_images?.map(i=><img className="review-photo" key={i.storage_path} alt={detail.title} src={supabase.storage.from('listing-images').getPublicUrl(i.storage_path).data.publicUrl}/>)}<h3>{money(detail.price)}</h3><p>{detail.description}</p><p>{detail.location}</p><button className="sell" onClick={()=>contact(detail)}>Contact seller</button><button className="plain" onClick={()=>report(detail)}>Report listing</button></section></div>}
     {account&&session&&<Account key={session.user.id} user={session.user} initial={account} onClose={()=>setAccount(null)} onChanged={()=>{loadSaved();loadListings();}}/>}
     {authOpen&&<AuthModal onClose={()=>setAuthOpen(false)} onNotice={setNotice}/>}
