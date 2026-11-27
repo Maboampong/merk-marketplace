@@ -88,8 +88,21 @@ function PhotoPreview({file,onRemove,busy}){const [url,setUrl]=useState('');useE
 function ListingModal({onClose,onCreated,onNotice,categories}) {
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [photos,setPhotos]=useState([]);
+  const [progress,setProgress]=useState('');
+  function choosePhotos(e){
+    const incoming=Array.from(e.currentTarget.files||[]);
+    e.currentTarget.value='';
+    const next=[...photos], warnings=[];
+    for(const file of incoming){
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10485760||!file.size){warnings.push(`${file.name}: choose a nonempty JPG, PNG or WEBP up to 10 MB.`);continue;}
+      if(next.some(x=>x.name===file.name&&x.size===file.size&&x.lastModified===file.lastModified))continue;
+      if(next.length>=10){warnings.push('Maximum 10 photos. Extra files were not added.');break;}
+      next.push(file);
+    }
+    setPhotos(next);setError(warnings.join(' '));
+  }
   async function submit(e) {
-    e.preventDefault(); if(busy)return; const f=new FormData(e.currentTarget); setBusy(true);setError(''); let created=null; const paths=[];
+    e.preventDefault(); if(busy)return; const f=new FormData(e.currentTarget); setBusy(true);setError('');setProgress('Creating your listing…'); let created=null; const paths=[];
     try {
       if(!supabase) throw new Error('MERK is not connected to its database.');
       const {data:{user},error:authError}=await supabase.auth.getUser();
@@ -101,7 +114,7 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
       const description=String(f.get('description')||'').trim();
       if(description.length<20) throw new Error('Please write at least 20 characters in the description.');
       if(!categoryId) throw new Error('Please choose a category.');
-      if(photos.length>6) throw new Error('You can upload up to 6 photographs.');
+      if(photos.length>10) throw new Error('You can upload up to 10 photographs.');
       for(const file of photos) {
         if(!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Use JPG, PNG or WEBP photographs only.');
         if(file.size>10*1024*1024) throw new Error('Each photograph must be 10 MB or smaller.');
@@ -116,6 +129,7 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
       if(insertError) throw insertError; created=listing.id;
       const uploaded=[];
       for(let i=0;i<photos.length;i++) {
+        setProgress(`Uploading photo ${i+1} of ${photos.length}…`);
         const file=photos[i];
         const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
         const path=`${user.id}/${listing.id}/${crypto.randomUUID()}.${ext}`;
@@ -123,6 +137,7 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
         if(uploadError) throw uploadError; paths.push(path);
         uploaded.push({listing_id:listing.id,storage_path:path,alt_text:title,sort_order:i});
       }
+      setProgress('Saving product photographs…');
       if(uploaded.length) {
         const {error:imageError}=await supabase.from('listing_images').insert(uploaded);
         if(imageError) throw imageError;
@@ -136,7 +151,7 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
   }
   return <div className="overlay" onClick={()=>{if(!busy)onClose();}}><form className="modal listing-modal" onClick={e=>e.stopPropagation()} onSubmit={submit}>
     <button type="button" className="close" disabled={busy} onClick={onClose}><X/></button>
-    <div className="eyebrow dark">SELL ON MERK</div><h2>Post a real listing</h2>
+    <div className="eyebrow dark">SELL ON MERK</div><h2>Post your listing here</h2>
     <p className="muted">Your listing will be checked by MERK before it appears to buyers.</p>
     <label>Product or service title<input name="title" required minLength="5" maxLength="120" placeholder="e.g. Samsung Galaxy S23"/></label>
     <label>Description<textarea name="description" required minLength="20" maxLength="10000" rows="4" placeholder="Describe the item, its features and anything buyers should know."/></label>
@@ -150,8 +165,14 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
       <label>City or town<input name="city" required placeholder="e.g. Accra"/></label>
     </div>
     <label>Area or neighbourhood (optional)<input name="area" placeholder="e.g. Madina"/></label>
-    <label className="photo-picker"><span><Camera size={17}/> Product photographs (up to 6)</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={e=>{const incoming=Array.from(e.target.files||[]);e.target.value='';setError('');if(incoming.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>10485760)){setError('Choose JPG, PNG or WEBP files up to 10 MB each.');return;}if(photos.length+incoming.length>6){setError('Maximum six photos. Remove a photo before adding more.');return;}setPhotos(old=>[...old,...incoming]);}}/><small>{photos.length?`${photos.length} photograph(s) selected`:'JPG, PNG or WEBP. Maximum 10 MB each.'}</small></label>
-    <div className="photo-previews">{photos.map((file,i)=><PhotoPreview key={`${file.name}-${i}`} file={file} onRemove={()=>setPhotos(old=>old.filter((_,j)=>j!==i))} busy={busy}/>)}</div>
+    <section className="photo-picker" aria-label="Product photographs">
+      <span><Camera size={17}/> Product photographs (up to 10)</span>
+      <label className="photo-add"><Plus size={18}/> {photos.length?'Add more photos':'Choose photos'}<input aria-label="Choose product photographs" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy||photos.length>=10} onChange={choosePhotos}/></label>
+      <small aria-live="polite">{photos.length} / 10 selected · JPG, PNG or WEBP · 10 MB each. Select several together or add one at a time.</small>
+      <div className="photo-previews">{photos.map((file,i)=><PhotoPreview key={`${file.name}-${file.size}-${file.lastModified}`} file={file} onRemove={()=>setPhotos(old=>old.filter((_,j)=>j!==i))} busy={busy}/>)}</div>
+      {photos.length>0&&<button type="button" disabled={busy} onClick={()=>{setPhotos([]);setError('');}}>Remove all photos</button>}
+      {busy&&<small role="status">{progress}</small>}
+    </section>
     {error&&<div className="auth-error" role="alert">{error}</div>}
     <button className="sell submit" type="submit" disabled={busy||categories.length===0}>{busy?'Submitting your listing…':'Submit for review'}</button>
   </form></div>;
