@@ -85,7 +85,7 @@ function AuthModal({ onClose, onNotice }) {
 }
 
 function PhotoPreview({file,onRemove,busy}){const [url,setUrl]=useState('');useEffect(()=>{const u=URL.createObjectURL(file);setUrl(u);return()=>URL.revokeObjectURL(u);},[file]);return <div><img src={url} alt={file.name}/><button type="button" disabled={busy} onClick={onRemove}>Remove</button></div>;}
-function ListingModal({onClose,onCreated,onNotice,categories}) {
+function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloadCategories}) {
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [photos,setPhotos]=useState([]);
   const [progress,setProgress]=useState('');
@@ -112,8 +112,11 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
       const categoryId=f.get('category_id');
       const title=String(f.get('title')||'').trim();
       const description=String(f.get('description')||'').trim();
+      if(title.length<5||title.length>120) throw new Error('Enter a title of 5–120 characters.');
+      if(!f.get('region')||!String(f.get('city')||'').trim()) throw new Error('Choose a region and enter your city.');
+      if(f.get('price')===''||!Number.isFinite(Number(f.get('price')))||Number(f.get('price'))<0) throw new Error('Enter a valid nonnegative price.');
       if(description.length<20) throw new Error('Please write at least 20 characters in the description.');
-      if(!categoryId) throw new Error('Please choose a category.');
+      if(!categories.some(c=>c.id===categoryId)) throw new Error('Please choose a category. If none appear, retry loading categories.');
       if(photos.length>10) throw new Error('You can upload up to 10 photographs.');
       for(const file of photos) {
         if(!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Use JPG, PNG or WEBP photographs only.');
@@ -124,8 +127,8 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
         price:Number(f.get('price')),currency:'GHS',
         condition:f.get('condition'),region:String(f.get('region')).trim(),
         city:String(f.get('city')).trim(),area:String(f.get('area')||'').trim()||null,
-        status:'pending_review'
-      }).select().single();
+        status:'draft'
+      }).select('id').single();
       if(insertError) throw insertError; created=listing.id;
       const uploaded=[];
       for(let i=0;i<photos.length;i++) {
@@ -142,6 +145,8 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
         const {error:imageError}=await supabase.from('listing_images').insert(uploaded);
         if(imageError) throw imageError;
       }
+      await checked(supabase.from('listings').update({status:'pending_review'}).eq('id',created).eq('status','draft').select('id').single());
+      created=null;
       onCreated();
       onNotice('Your listing has been submitted for review. It will appear publicly after approval.');
       onClose();
@@ -149,7 +154,7 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
       let cleanup=''; if(created){try{if(paths.length)await checked(supabase.storage.from('listing-images').remove(paths));}catch{cleanup=' Photo cleanup failed.';}try{await checked(supabase.from('listings').delete().eq('id',created));}catch{cleanup+=' Listing cleanup failed; check My listings before retrying.';}} setError((err.message||'Could not submit your listing.')+cleanup);
     } finally {setBusy(false);}
   }
-  return <div className="overlay" onClick={()=>{if(!busy)onClose();}}><form className="modal listing-modal" onClick={e=>e.stopPropagation()} onSubmit={submit}>
+  return <div className="overlay" onClick={()=>{if(!busy)onClose();}}><form className="modal listing-modal" onClick={e=>e.stopPropagation()} onSubmit={submit} noValidate>
     <button type="button" className="close" disabled={busy} onClick={onClose}><X/></button>
     <div className="eyebrow dark">SELL ON MERK</div><h2>Post your listing here</h2>
     <p className="muted">Your listing will be checked by MERK before it appears to buyers.</p>
@@ -159,6 +164,7 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
       <label>Price (GH₵)<input name="price" type="number" min="0" step="0.01" required placeholder="2500"/></label>
       <label>Condition<select name="condition" required><option value="brand_new">Brand new</option><option value="like_new">Like new</option><option value="used">Used</option><option value="refurbished">Refurbished</option><option value="for_rent">For rent</option><option value="service">Service</option></select></label>
     </div>
+    {categories.length===0&&<div role="alert">{categoryError||"Loading categories…"} <button type="button" onClick={reloadCategories}>Retry categories</button></div>}
     <label>Category<select name="category_id" required defaultValue=""><option value="" disabled>Choose a category</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     <div className="two">
       <label>Region<select name="region" required defaultValue=""><option value="" disabled>Choose region</option>{regions.map(r=><option key={r}>{r}</option>)}</select></label>
@@ -174,20 +180,23 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
       {busy&&<small role="status">{progress}</small>}
     </section>
     {error&&<div className="auth-error" role="alert">{error}</div>}
-    <button className="sell submit" type="submit" disabled={busy||categories.length===0}>{busy?'Submitting your listing…':'Submit for review'}</button>
+    <button className="sell submit" type="submit" disabled={busy}>{busy?'Submitting your listing…':'Submit for review'}</button>
   </form></div>;
 }
 
 function App() {
   const [query,setQuery]=useState(''),[category,setCategory]=useState('All categories'),[location,setLocation]=useState('All Ghana');
   const [menu,setMenu]=useState(false),[listings,setListings]=useState([]),[categories,setCategories]=useState([]);
+  const [categoryError,setCategoryError]=useState('');
   const [notice,setNotice]=useState(''),[authOpen,setAuthOpen]=useState(false),[listingOpen,setListingOpen]=useState(false);
   const [account,setAccount]=useState(null),[detail,setDetail]=useState(null),[saved,setSaved]=useState([]),[actionBusy,setActionBusy]=useState(false);
   const [session,setSession]=useState(null),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState('');
   async function loadCategories() {
-    if(!supabase) return;
+    setCategoryError('');
+    if(!supabase) {setCategoryError('Database connection is not configured.');return;}
     const {data,error}=await supabase.from('categories').select('id,name,slug').eq('is_active',true).order('sort_order');
-    if(error) {setNotice(`Categories: ${error.message}`);return;}
+    if(error) {setCategoryError(error.message);return;}
+    if(!data?.length)setCategoryError('No active categories returned by the database.');
     setCategories(data||[]);
   }
   async function loadListings() {
@@ -221,7 +230,7 @@ function App() {
   async function logout(){try{await checked(supabase.auth.signOut());}catch(e){setNotice(e.message);}}
   function openSell() {
     if(!session) {setNotice('Please sign in or create a MERK account before selling.');setAuthOpen(true);return;}
-    setListingOpen(true);
+    loadCategories();setListingOpen(true);
   }
   const categoryList=categories.length?categories.map(c=>[c.name,categoryIcons[c.name]||Package]):[];
   return <>
@@ -243,7 +252,7 @@ function App() {
     {detail&&<div className="overlay"><section className="modal listing-modal"><button className="close" onClick={()=>setDetail(null)}>×</button><h2>{detail.title}</h2>{detail.listing_images?.map(i=><img className="review-photo" key={i.storage_path} alt={detail.title} src={supabase.storage.from('listing-images').getPublicUrl(i.storage_path).data.publicUrl}/>)}<h3>{money(detail.price)}</h3><p>{detail.description}</p><p>{detail.location}</p><button className="sell" onClick={()=>contact(detail)}>Contact seller</button><button className="plain" onClick={()=>report(detail)}>Report listing</button></section></div>}
     {account&&session&&<Account key={session.user.id} user={session.user} initial={account} onClose={()=>setAccount(null)} onChanged={()=>{loadSaved();loadListings();}}/>}
     {authOpen&&<AuthModal onClose={()=>setAuthOpen(false)} onNotice={setNotice}/>}
-    {listingOpen&&<ListingModal onClose={()=>setListingOpen(false)} onCreated={loadListings} onNotice={setNotice} categories={categories}/>}
+    {listingOpen&&<ListingModal onClose={()=>setListingOpen(false)} onCreated={loadListings} onNotice={setNotice} categories={categories} categoryError={categoryError} reloadCategories={loadCategories}/>}
     <div className="toast" aria-live="polite">{notice&&<span>{notice}</span>}</div>
   </>;
 }
