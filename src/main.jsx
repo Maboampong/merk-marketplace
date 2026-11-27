@@ -29,7 +29,7 @@ function AuthModal({ onClose, onNotice }) {
   const [pendingPhone,setPendingPhone]=useState(false), [busy,setBusy]=useState(false);
   const [error,setError]=useState(''), [info,setInfo]=useState('');
   async function handleSubmit(e) {
-    e.preventDefault(); if(busy)return; setBusy(true); setError(''); setInfo('');
+    e.preventDefault(); if(busy)return; const fields=new FormData(e.currentTarget); const identity=String(fields.get('username')??''); const password=String(fields.get('password')??''); setBusy(true); setError(''); setInfo('');
     try {
       if (!supabase) throw new Error('MERK is not connected to Supabase. Please check the website configuration.');
       if (pendingPhone) {
@@ -52,7 +52,9 @@ function AuthModal({ onClose, onNotice }) {
         const credentials=method==='email'?{email:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password}:{phone:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password};
         const {error:e2}=await supabase.auth.signInWithPassword(credentials);
         if(e2) throw e2;
-        onNotice('You are signed in to MERK.'); onClose();
+        onNotice('You are signed in to MERK.');
+        if(window.PasswordCredential && navigator.credentials?.store){try{const credential=new window.PasswordCredential({id:identity.trim(),password}); navigator.credentials.store(credential).catch(()=>{});}catch{ /* Browser may not support credential saving. */ }}
+        onClose();
       }
     } catch(err) { setError(err.code==='invalid_credentials'?'Email or phone and password do not match. Check the account details or reset your password.':err.status===429?'Email or request limit reached. Wait before retrying. The administrator may need to configure SMTP.':err.message||'Something went wrong. Please try again.'); }
     finally { setBusy(false); }
@@ -65,7 +67,7 @@ function AuthModal({ onClose, onNotice }) {
     catch(e){setError(e.message||'Could not send the reset email.');}
     finally{setBusy(false);}
   }
-  return <div className="overlay" onClick={onClose}><form className="modal auth-modal" onClick={e=>e.stopPropagation()} onSubmit={handleSubmit}>
+  return <div className="overlay" onClick={onClose}><form className="modal auth-modal" id="merk-auth-form" autoComplete="on" method="post" onClick={e=>e.stopPropagation()} onSubmit={handleSubmit}>
     <button type="button" className="close" disabled={busy} onClick={onClose}><X/></button>
     <div className="eyebrow dark">YOUR MERK ACCOUNT</div><h2>{pendingPhone?'Verify your phone':mode==='register'?'Join MERK':'Welcome back'}</h2>
     <p className="muted">Create an account or sign in to Ghana’s marketplace.</p>
@@ -73,14 +75,14 @@ function AuthModal({ onClose, onNotice }) {
       <div className="auth-tabs"><button type="button" className={mode==='register'?'active':''} onClick={()=>{setMode('register');setError('');setInfo('');}}>Create account</button><button type="button" className={mode==='login'?'active':''} onClick={()=>{setMode('login');setError('');setInfo('');}}>Sign in</button></div>
       <div className="auth-method"><button type="button" className={method==='email'?'active':''} onClick={()=>{setMethod('email');setIdentity('');setError('');}}>Email</button><button type="button" className={method==='phone'?'active':''} onClick={()=>{setMethod('phone');setIdentity('');setError('');}}>Phone</button></div>
       {mode==='register'&&<label>Your name<input value={name} onChange={e=>setName(e.target.value)} required placeholder="Your full name"/></label>}
-      <label>{method==='email'?'Email address':'Phone number'}<input value={identity} onChange={e=>setIdentity(e.target.value)} required autoComplete="username" type={method==='email'?'email':'tel'} placeholder={method==='email'?'you@example.com':'+233XXXXXXXXX'}/></label>
-      <label>Password<input value={password} onChange={e=>setPassword(e.target.value)} required type="password" minLength={mode==='register'?8:undefined} autoComplete={mode==='register'?'new-password':'current-password'} placeholder="At least 8 characters"/></label>
+      <label>{method==='email'?'Email address':'Phone number'}<input id="merk-username" name="username" value={identity} onChange={e=>setIdentity(e.target.value)} required autoComplete="username" type={method==='email'?'email':'tel'} placeholder={method==='email'?'you@example.com':'+233XXXXXXXXX'}/></label>
+      <label>Password<input id="merk-password" name="password" value={password} onChange={e=>setPassword(e.target.value)} required type="password" minLength={mode==='register'?8:undefined} autoComplete={mode==='register'?'new-password':'current-password'} placeholder="At least 8 characters"/></label>
     </>}
     {pendingPhone&&<label>SMS verification code<input value={otp} onChange={e=>setOtp(e.target.value)} required inputMode="numeric" placeholder="Enter the code sent to your phone"/></label>}
     {error&&<div className="auth-error" role="alert">{error}</div>}{info&&<div className="auth-info" role="status">{info}</div>}
     <button className="sell submit" type="submit" disabled={busy}>{busy?'Please wait…':pendingPhone?'Verify phone':mode==='register'?'Create my account':'Sign in'}</button>
     {!pendingPhone&&mode==='login'&&method==='email'&&<button type="button" className="auth-reset" onClick={resetPassword} disabled={busy}>Forgot your password?</button>}
-    <small className="auth-note">Keep your password private. MERK will never ask you to share it.</small>
+    <small className="auth-note">Your browser may offer to save your sign-in details. MERK never stores your password in cookies.</small>
   </form></div>;
 }
 

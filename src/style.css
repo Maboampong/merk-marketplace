@@ -39,3 +39,16 @@
 
 .merk-cookie{position:fixed;bottom:16px;left:16px;right:16px;max-width:600px;margin:auto;z-index:10000;background:#17242e;color:#fff;padding:20px;border-radius:14px;box-shadow:0 8px 32px #0005;font-size:14px;line-height:1.5}.merk-cookie h3{margin:0 0 8px;color:#fff}.merk-cookie p{margin:0 0 12px}.merk-cookie-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.merk-cookie-actions button{padding:12px;border:1px solid #e9a63d;border-radius:8px;background:#e9a63d;color:#17242e;font-weight:700;cursor:pointer}.cookie-settings{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer}.merk-history{padding-block:20px}.merk-history button{margin:4px;padding:8px 12px;border:1px solid #ddd;border-radius:8px;background:white;color:#17242e;cursor:pointer}.merk-cookie button:focus-visible,.cookie-settings:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .merk-review-notice{position:fixed;right:16px;top:90px;z-index:30;max-width:min(360px,calc(100vw - 32px));padding:16px;background:white;color:#17242e;border:1px solid #e4a63f;border-radius:12px;box-shadow:0 4px 20px #0002}.account-panel select,.account-panel textarea{width:100%;margin:6px 0}.account-tabs button[aria-pressed=true]{outline:2px solid #a66c12;outline-offset:2px}
+/* Dashboard controls must remain visible on the white modal. */
+.modal.account-panel{width:min(850px,100%);color:#18232d;}
+.account-panel .plain,.merk-review-notice .plain{color:#18232d;background:#f3f5f7;border:1px solid #cbd3da;border-radius:8px;padding:10px 14px;font-weight:700;min-height:42px;}
+.account-panel .plain:hover,.merk-review-notice .plain:hover{background:#fff4df;border-color:#c1811e;}
+.account-panel .account-tabs{gap:10px;margin:20px 0;border-bottom:1px solid #dfe4e7;padding-bottom:16px;}
+.account-panel .account-tabs button{min-height:44px;}
+.account-panel .admin-shortcut{display:flex;margin:12px 0;background:#17242e;color:white;}
+.account-panel .admin-shortcut:hover{background:#30414e;}
+.account-panel .decline-action{color:#a51e24;border-color:#d99b9b;}
+.account-panel button:disabled{opacity:.55;cursor:not-allowed;}
+.account-panel button:focus-visible{outline:3px solid #a66c12;outline-offset:3px;}
+.account-panel .account-row{overflow-wrap:anywhere;}
+@media(max-width:600px){.modal.account-panel{padding:20px;}.account-panel .account-tabs button{flex:1 1 42%;}.account-panel .admin-shortcut{width:100%;justify-content:center;}}
