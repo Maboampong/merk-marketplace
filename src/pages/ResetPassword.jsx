@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase, recoveryRoute } from '../lib/supabase';
 
 // Subscribe immediately, before React mounts, to capture the recovery event.
 let recoverySession = null;
 const listeners = new Set();
-if (supabase && window.location.pathname.replace(/\/$/, '') === '/reset-password') {
+if (supabase && recoveryRoute) {
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') recoverySession = session;
     if (event === 'SIGNED_OUT') recoverySession = null;

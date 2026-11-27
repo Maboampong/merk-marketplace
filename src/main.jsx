@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Search, MapPin, Heart, Menu, X, Plus, ShieldCheck, ChevronDown, SlidersHorizontal, Smartphone, CarFront, House, Laptop, Sofa, Shirt, Sparkles, Wrench, HardHat, Bike, Baby, Sprout, PawPrint, BriefcaseBusiness, FileUser, Factory, Package, ArrowRight, MessageCircle, Camera } from 'lucide-react';
 import './style.css';
+import Account, {checked} from './pages/Account.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
-import { supabase, backendConfigured } from './lib/supabase';
+import { supabase, backendConfigured, recoveryRoute } from './lib/supabase';
 
 const categoryIcons = {
   'Vehicles': CarFront, 'Property': House, 'Phones & Tablets': Smartphone,
@@ -21,45 +22,45 @@ const conditionLabels = {
 };
 
 function AuthModal({ onClose, onNotice }) {
-  const [mode,setMode]=useState('register'), [method,setMethod]=useState('email');
+  const [mode,setMode]=useState('login'), [method,setMethod]=useState('email');
   const [name,setName]=useState(''), [identity,setIdentity]=useState('');
   const [password,setPassword]=useState(''), [otp,setOtp]=useState('');
   const [pendingPhone,setPendingPhone]=useState(false), [busy,setBusy]=useState(false);
   const [error,setError]=useState(''), [info,setInfo]=useState('');
   async function handleSubmit(e) {
-    e.preventDefault(); setBusy(true); setError(''); setInfo('');
+    e.preventDefault(); if(busy)return; setBusy(true); setError(''); setInfo('');
     try {
       if (!supabase) throw new Error('MERK is not connected to Supabase. Please check the website configuration.');
       if (pendingPhone) {
-        const {error:e2}=await supabase.auth.verifyOtp({phone:identity.trim(),token:otp.trim(),type:'sms'});
+        const {error:e2}=await supabase.auth.verifyOtp({phone:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),token:otp.trim(),type:'sms'});
         if(e2) throw e2;
         setInfo('Your phone number has been verified. You can now sign in.');
         setPendingPhone(false); setMode('login'); return;
       }
       if(mode==='register') {
         if(method==='email') {
-          const {data,error:e2}=await supabase.auth.signUp({email:identity.trim(),password,options:{data:{display_name:name.trim()},emailRedirectTo:window.location.origin}});
+          const {data,error:e2}=await supabase.auth.signUp({email:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password,options:{data:{display_name:name.trim()},emailRedirectTo:window.location.origin}});
           if(e2) throw e2;
-          setInfo(data.session?'Your account is ready.':'Check your email and click the verification link to activate your account.');
+          if(data.session){onNotice('Your account is ready.');onClose();return;} setInfo('Check your email and click the verification link to activate your account.');
         } else {
-          const {error:e2}=await supabase.auth.signUp({phone:identity.trim(),password,options:{data:{display_name:name.trim()}}});
+          const {error:e2}=await supabase.auth.signUp({phone:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password,options:{data:{display_name:name.trim()}}});
           if(e2) throw e2;
           setPendingPhone(true); setInfo('Enter the SMS verification code sent to your phone.');
         }
       } else {
-        const credentials=method==='email'?{email:identity.trim(),password}:{phone:identity.trim(),password};
+        const credentials=method==='email'?{email:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password}:{phone:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password};
         const {error:e2}=await supabase.auth.signInWithPassword(credentials);
         if(e2) throw e2;
         onNotice('You are signed in to MERK.'); onClose();
       }
-    } catch(err) { setError(err.message||'Something went wrong. Please try again.'); }
+    } catch(err) { setError(err.code==='invalid_credentials'?'Email or phone and password do not match. Check the account details or reset your password.':err.status===429?'Email or request limit reached. Wait before retrying. The administrator may need to configure SMTP.':err.message||'Something went wrong. Please try again.'); }
     finally { setBusy(false); }
   }
   async function resetPassword() {
     if(method!=='email') {setError('Phone password recovery is not configured yet.');return;}
-    if(!identity.trim()) {setError('Enter your email address first.');return;}
+    if(!(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233'))) {setError('Enter your email address first.');return;}
     setBusy(true);setError('');
-    try {const {error:e}=await supabase.auth.resetPasswordForEmail(identity.trim(),{redirectTo:`${window.location.origin}/reset-password`});if(e)throw e;setInfo('Password reset instructions have been sent to your email.');}
+    try {const {error:e}=await supabase.auth.resetPasswordForEmail((method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),{redirectTo:`${window.location.origin}/reset-password`});if(e)throw e;setInfo('If an account exists, reset instructions will be sent. Check your inbox and spam folder.');}
     catch(e){setError(e.message||'Could not send the reset email.');}
     finally{setBusy(false);}
   }
@@ -71,8 +72,8 @@ function AuthModal({ onClose, onNotice }) {
       <div className="auth-tabs"><button type="button" className={mode==='register'?'active':''} onClick={()=>{setMode('register');setError('');setInfo('');}}>Create account</button><button type="button" className={mode==='login'?'active':''} onClick={()=>{setMode('login');setError('');setInfo('');}}>Sign in</button></div>
       <div className="auth-method"><button type="button" className={method==='email'?'active':''} onClick={()=>{setMethod('email');setIdentity('');setError('');}}>Email</button><button type="button" className={method==='phone'?'active':''} onClick={()=>{setMethod('phone');setIdentity('');setError('');}}>Phone</button></div>
       {mode==='register'&&<label>Your name<input value={name} onChange={e=>setName(e.target.value)} required placeholder="Your full name"/></label>}
-      <label>{method==='email'?'Email address':'Phone number'}<input value={identity} onChange={e=>setIdentity(e.target.value)} required type={method==='email'?'email':'tel'} placeholder={method==='email'?'you@example.com':'+233XXXXXXXXX'}/></label>
-      <label>Password<input value={password} onChange={e=>setPassword(e.target.value)} required type="password" minLength="8" autoComplete={mode==='register'?'new-password':'current-password'} placeholder="At least 8 characters"/></label>
+      <label>{method==='email'?'Email address':'Phone number'}<input value={identity} onChange={e=>setIdentity(e.target.value)} required autoComplete="username" type={method==='email'?'email':'tel'} placeholder={method==='email'?'you@example.com':'+233XXXXXXXXX'}/></label>
+      <label>Password<input value={password} onChange={e=>setPassword(e.target.value)} required type="password" minLength={mode==='register'?8:undefined} autoComplete={mode==='register'?'new-password':'current-password'} placeholder="At least 8 characters"/></label>
     </>}
     {pendingPhone&&<label>SMS verification code<input value={otp} onChange={e=>setOtp(e.target.value)} required inputMode="numeric" placeholder="Enter the code sent to your phone"/></label>}
     {error&&<div className="auth-error" role="alert">{error}</div>}{info&&<div className="auth-info" role="status">{info}</div>}
@@ -86,13 +87,13 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [photos,setPhotos]=useState([]);
   async function submit(e) {
-    e.preventDefault(); setBusy(true);setError('');
+    e.preventDefault(); if(busy)return; const f=new FormData(e.currentTarget); setBusy(true);setError(''); let created=null; const paths=[];
     try {
       if(!supabase) throw new Error('MERK is not connected to its database.');
       const {data:{user},error:authError}=await supabase.auth.getUser();
       if(authError) throw authError;
       if(!user) throw new Error('Please sign in before posting an item.');
-      const f=new FormData(e.currentTarget);
+
       const categoryId=f.get('category_id');
       const title=String(f.get('title')||'').trim();
       const description=String(f.get('description')||'').trim();
@@ -110,14 +111,14 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
         city:String(f.get('city')).trim(),area:String(f.get('area')||'').trim()||null,
         status:'pending_review'
       }).select().single();
-      if(insertError) throw insertError;
+      if(insertError) throw insertError; created=listing.id;
       const uploaded=[];
       for(let i=0;i<photos.length;i++) {
         const file=photos[i];
-        const ext=file.name.split('.').pop().toLowerCase();
+        const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
         const path=`${user.id}/${listing.id}/${crypto.randomUUID()}.${ext}`;
         const {error:uploadError}=await supabase.storage.from('listing-images').upload(path,file,{contentType:file.type,upsert:false});
-        if(uploadError) throw uploadError;
+        if(uploadError) throw uploadError; paths.push(path);
         uploaded.push({listing_id:listing.id,storage_path:path,alt_text:title,sort_order:i});
       }
       if(uploaded.length) {
@@ -128,7 +129,7 @@ function ListingModal({onClose,onCreated,onNotice,categories}) {
       onNotice('Your listing has been submitted for review. It will appear publicly after approval.');
       onClose();
     } catch(err) {
-      setError(err.message||'We could not submit your listing. Please try again.');
+      let cleanup=''; if(created){try{if(paths.length)await checked(supabase.storage.from('listing-images').remove(paths));}catch{cleanup=' Photo cleanup failed.';}try{await checked(supabase.from('listings').delete().eq('id',created));}catch{cleanup+=' Listing cleanup failed; check My listings before retrying.';}} setError((err.message||'Could not submit your listing.')+cleanup);
     } finally {setBusy(false);}
   }
   return <div className="overlay" onClick={onClose}><form className="modal listing-modal" onClick={e=>e.stopPropagation()} onSubmit={submit}>
@@ -157,6 +158,7 @@ function App() {
   const [query,setQuery]=useState(''),[category,setCategory]=useState('All categories'),[location,setLocation]=useState('All Ghana');
   const [menu,setMenu]=useState(false),[listings,setListings]=useState([]),[categories,setCategories]=useState([]);
   const [notice,setNotice]=useState(''),[authOpen,setAuthOpen]=useState(false),[listingOpen,setListingOpen]=useState(false);
+  const [account,setAccount]=useState(null),[detail,setDetail]=useState(null),[saved,setSaved]=useState([]),[actionBusy,setActionBusy]=useState(false);
   const [session,setSession]=useState(null),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState('');
   async function loadCategories() {
     if(!supabase) return;
@@ -168,8 +170,8 @@ function App() {
     if(!supabase) {setLoadError('MERK database connection is not configured.');setLoading(false);return;}
     setLoading(true);setLoadError('');
     const {data,error}=await supabase.from('listings')
-      .select('id,title,description,price,currency,condition,region,city,area,created_at,categories(name),listing_images(storage_path,sort_order)')
-      .eq('status','active').order('created_at',{ascending:false}).limit(60);
+      .select('id,seller_id,title,description,price,currency,condition,region,city,area,created_at,categories(name),listing_images(storage_path,sort_order)')
+      .eq('status','active').order('created_at',{ascending:false}).limit(100);
     if(error) {setLoadError(error.message);setListings([]);setLoading(false);return;}
     const items=(data||[]).map(item=>{
       const sorted=(item.listing_images||[]).sort((a,b)=>a.sort_order-b.sort_order);
@@ -186,20 +188,27 @@ function App() {
     return ()=>subscription.unsubscribe();
   },[]);
   const visible=useMemo(()=>listings.filter(x=>(category==='All categories'||x.category===category)&&(`${x.title} ${x.location} ${x.category} ${x.description||''}`).toLowerCase().includes(query.toLowerCase())&&(location==='All Ghana'||x.location.toLowerCase().includes(location.toLowerCase()))),[listings,category,query,location]);
+  async function loadSaved(){if(!session){setSaved([]);return;}try{const data=await checked(supabase.from('favorites').select('listing_id').eq('user_id',session.user.id));setSaved(data.map(x=>x.listing_id));}catch(e){setNotice(e.message);}}
+  useEffect(()=>{setAccount(null);setDetail(null);loadSaved();},[session?.user?.id]);
+  async function action(fn){if(actionBusy)return;if(!session){setAuthOpen(true);return;}setActionBusy(true);try{await fn();}catch(e){setNotice(e.message);}finally{setActionBusy(false);}}
+  function favorite(p){action(async()=>{const uid=session.user.id;if(saved.includes(p.id))await checked(supabase.from('favorites').delete().eq('user_id',uid).eq('listing_id',p.id));else await checked(supabase.from('favorites').insert({user_id:uid,listing_id:p.id}));await loadSaved();});}
+  function contact(p){action(async()=>{const uid=session.user.id;if(uid===p.seller_id)throw new Error('This is your own listing.');let row=await checked(supabase.from('conversations').select('id').eq('listing_id',p.id).eq('buyer_id',uid).eq('seller_id',p.seller_id).maybeSingle());if(!row)row=await checked(supabase.from('conversations').insert({listing_id:p.id,buyer_id:uid,seller_id:p.seller_id}).select('id').single());setDetail(null);setAccount(row);});}
+  function report(p){action(async()=>{await checked(supabase.from('reports').insert({reporter_id:session.user.id,listing_id:p.id,reported_user_id:p.seller_id,reason:'Listing requires review'}));setNotice('Report sent to MERK.');setDetail(null);});}
+  async function logout(){try{await checked(supabase.auth.signOut());}catch(e){setNotice(e.message);}}
   function openSell() {
     if(!session) {setNotice('Please sign in or create a MERK account before selling.');setAuthOpen(true);return;}
     setListingOpen(true);
   }
   const categoryList=categories.length?categories.map(c=>[c.name,categoryIcons[c.name]||Package]):[];
   return <>
-    <header><div className="top wrap"><a className="logo" href="#"><span>MERK</span><b>.</b></a><div className="tagline">Ghana’s marketplace</div><nav><a href="#categories">Categories</a><a href="#listings">Explore</a><a href="#how">How it works</a></nav><div className="actions"><button className="plain signin" onClick={()=>session?supabase.auth.signOut():setAuthOpen(true)}>{session?'Sign out':'Sign in'}</button><button className="sell" onClick={openSell}><Plus size={17}/> Sell on MERK</button></div><button className="mobile-menu" onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button></div>{menu&&<div className="mobile-nav"><a href="#categories">Categories</a><a href="#listings">Explore</a><a href="#how">How it works</a><button className="plain" onClick={()=>setAuthOpen(true)}>Sign in / Create account</button><button className="plain" onClick={openSell}>Sell on MERK</button></div>}</header>
+    <header><div className="top wrap"><a className="logo" href="#"><span>MERK</span><b>.</b></a><div className="tagline">Ghana’s marketplace</div><nav><a href="#categories">Categories</a><a href="#listings">Explore</a><a href="#how">How it works</a></nav><div className="actions">{session&&<button className="plain" onClick={()=>setAccount('listings')}>My MERK</button>}<button className="plain signin" onClick={()=>session?logout():setAuthOpen(true)}>{session?'Sign out':'Sign in'}</button><button className="sell" onClick={openSell}><Plus size={17}/> Sell on MERK</button></div><button className="mobile-menu" onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button></div>{menu&&<div className="mobile-nav"><a href="#categories">Categories</a><a href="#listings">Explore</a><a href="#how">How it works</a><button className="plain" onClick={()=>session?logout():setAuthOpen(true)}>{session?'Sign out':'Sign in / Create account'}</button>{session&&<button className="plain" onClick={()=>setAccount('listings')}>My MERK</button>}<button className="plain" onClick={openSell}>Sell on MERK</button></div>}</header>
     <main>
       <section className="hero"><div className="wrap hero-inner"><div className="eyebrow"><span></span> GHANA’S ONLINE MARKETPLACE</div><h1>Find it. Love it.<br/><em>Make it yours.</em></h1><p>Discover great deals from people and businesses across Ghana. Or turn the things you no longer need into cash.</p><form className="searchbox" onSubmit={e=>{e.preventDefault();document.getElementById('listings').scrollIntoView({behavior:'smooth'});}}><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="What are you looking for today?"/><select value={location} onChange={e=>setLocation(e.target.value)}><option>All Ghana</option><option>Accra</option><option>Kumasi</option><option>Tema</option></select><button type="submit">Search</button></form><div className="hero-foot"><span><ShieldCheck size={16}/> Browse with confidence</span><span><MapPin size={16}/> Across all 16 regions</span><span><Heart size={16}/> Deals worth finding</span></div></div><div className="hero-art"><div className="orb orb1"></div><div className="orb orb2"></div><div className="float-card fc1">📱 <span>Phones & tech</span></div><div className="float-card fc2">🚙 <span>Cars & vehicles</span></div><div className="float-card fc3">🏠 <span>Homes & property</span></div><div className="hero-stamp">GOOD<br/>FINDS<br/><b>LIVE HERE.</b></div></div></section>
       <section className="wrap categories" id="categories"><div className="section-head"><div><div className="eyebrow dark">EXPLORE MERK</div><h2>What are you looking for?</h2></div><a href="#listings">Browse all <ArrowRight size={16}/></a></div><div className="cat-grid">{categoryList.map(([name,Icon])=><button className={'cat '+(category===name?'selected':'')} key={name} onClick={()=>{setCategory(category===name?'All categories':name);document.getElementById('listings').scrollIntoView({behavior:'smooth'});}}><span><Icon size={22}/></span><b>{name}</b><small>Explore listings</small></button>)}</div></section>
       <section className="list-section" id="listings"><div className="wrap"><div className="section-head"><div><div className="eyebrow dark">THE LATEST FINDS</div><h2>{category==='All categories'?'Fresh on MERK':category}</h2><p className="muted">Live listings approved for buyers across Ghana.</p></div><div className="filter"><SlidersHorizontal size={16}/><select value={category} onChange={e=>setCategory(e.target.value)}><option>All categories</option>{categories.map(c=><option key={c.id}>{c.name}</option>)}</select><ChevronDown size={14}/></div></div>
         {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice} <X size={15}/></div>}
         {loadError&&<div className="auth-error" role="alert">Marketplace connection: {loadError}</div>}
-        <div className="product-grid">{visible.map(p=><article className="product" key={p.id}><div className="product-photo">{p.image?<img src={p.image} alt={p.title}/>:<span className="photo-emoji"><Package size={48}/></span>}<button className="heart" title="Save listing" onClick={()=>setNotice('Favourites will be available in the next marketplace update.')}><Heart size={18}/></button></div><div className="product-info"><small>{p.category} · {conditionLabels[p.condition]||p.condition}</small><h3>{p.title}</h3><strong>{money(p.price)}</strong><div className="product-bottom"><span><MapPin size={13}/>{p.location}</span><button title="Contact seller" onClick={()=>setNotice('Seller messaging is the next feature we will connect.')}><MessageCircle size={17}/></button></div></div></article>)}</div>
+        <div className="product-grid">{visible.map(p=><article className="product" key={p.id}><div className="product-photo">{p.image?<img src={p.image} alt={p.title}/>:<span className="photo-emoji"><Package size={48}/></span>}<button className="heart" title="Save listing" disabled={actionBusy} aria-pressed={saved.includes(p.id)} onClick={()=>favorite(p)}><Heart size={18} fill={saved.includes(p.id)?'currentColor':'none'}/></button></div><div className="product-info"><small>{p.category} · {conditionLabels[p.condition]||p.condition}</small><h3><button className="plain product-title" onClick={()=>setDetail(p)}>{p.title}</button></h3><strong>{money(p.price)}</strong><div className="product-bottom"><span><MapPin size={13}/>{p.location}</span><button title="Contact seller" disabled={actionBusy} onClick={()=>contact(p)}><MessageCircle size={17}/></button></div></div></article>)}</div>
         {loading&&<div className="empty"><Package size={34}/><h3>Loading live listings…</h3><p>Connecting to the MERK marketplace.</p></div>}
         {!loading&&!loadError&&visible.length===0&&<div className="empty"><Package size={34}/><h3>No live listings yet</h3><p>Be one of the first sellers to publish on MERK.</p><button className="sell" onClick={openSell}>Start selling</button></div>}
       </div></section>
@@ -207,9 +216,11 @@ function App() {
       <section className="wrap how" id="how"><div className="eyebrow dark">SIMPLE BY DESIGN</div><h2>Good deals. No complicated steps.</h2><div className="steps"><div><span>01</span><h3>Find your thing</h3><p>Search available listings by category and location.</p></div><div><span>02</span><h3>Talk to the seller</h3><p>Ask questions, request details and agree on a fair price.</p></div><div><span>03</span><h3>Make it yours</h3><p>Meet safely, inspect your item and complete your deal directly.</p></div></div></section>
     </main>
     <footer><div className="wrap footer-inner"><div><a className="logo footlogo" href="#">MERK<b>.</b></a><p>Buy better. Sell faster.<br/>Made for Ghana.</p></div><div><b>Marketplace</b><a href="#categories">Browse categories</a><a href="#listings">Latest listings</a><a href="#listings">Featured finds</a></div><div><b>Help & safety</b><a href="#how">How MERK works</a><a href="#how">Safe buying tips</a><a href="mailto:hello@merkshop.com.gh">Contact</a></div><div><b>Coming soon</b><span>Android app</span><span>iPhone app</span><span>Seller dashboard</span></div></div><div className="wrap copyright">© {new Date().getFullYear()} MERK Marketplace. All rights reserved. <span>Built for Ghana 🇬🇭</span></div></footer>
+    {detail&&<div className="overlay"><section className="modal listing-modal"><button className="close" onClick={()=>setDetail(null)}>×</button><h2>{detail.title}</h2>{detail.listing_images?.map(i=><img className="review-photo" key={i.storage_path} alt={detail.title} src={supabase.storage.from('listing-images').getPublicUrl(i.storage_path).data.publicUrl}/>)}<h3>{money(detail.price)}</h3><p>{detail.description}</p><p>{detail.location}</p><button className="sell" onClick={()=>contact(detail)}>Contact seller</button><button className="plain" onClick={()=>report(detail)}>Report listing</button></section></div>}
+    {account&&session&&<Account key={session.user.id} user={session.user} initial={account} onClose={()=>setAccount(null)} onChanged={()=>{loadSaved();loadListings();}}/>}
     {authOpen&&<AuthModal onClose={()=>setAuthOpen(false)} onNotice={setNotice}/>}
     {listingOpen&&<ListingModal onClose={()=>setListingOpen(false)} onCreated={loadListings} onNotice={setNotice} categories={categories}/>}
     <div className="toast" aria-live="polite">{notice&&<span>{notice}</span>}</div>
   </>;
 }
-createRoot(document.getElementById('root')).render(window.location.pathname.replace(/\/$/, '') === '/reset-password' ? <ResetPassword/> : <App/>);
+createRoot(document.getElementById('root')).render(recoveryRoute ? <ResetPassword/> : <App/>);
