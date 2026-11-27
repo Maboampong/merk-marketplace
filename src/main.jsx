@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Search, MapPin, Heart, Menu, X, Plus, ShieldCheck, ChevronDown, SlidersHorizontal, Smartphone, CarFront, House, Laptop, Sofa, Shirt, Sparkles, Wrench, HardHat, Bike, Baby, Sprout, PawPrint, BriefcaseBusiness, FileUser, Factory, Package, ArrowRight, MessageCircle, Camera } from 'lucide-react';
 import './style.css';
+import ResetPassword from './pages/ResetPassword.jsx';
 import { supabase, backendConfigured } from './lib/supabase';
 
 const categoryIcons = {
@@ -58,7 +59,7 @@ function AuthModal({ onClose, onNotice }) {
     if(method!=='email') {setError('Phone password recovery is not configured yet.');return;}
     if(!identity.trim()) {setError('Enter your email address first.');return;}
     setBusy(true);setError('');
-    try {const {error:e}=await supabase.auth.resetPasswordForEmail(identity.trim(),{redirectTo:window.location.origin});if(e)throw e;setInfo('Password reset instructions have been sent to your email.');}
+    try {const {error:e}=await supabase.auth.resetPasswordForEmail(identity.trim(),{redirectTo:`${window.location.origin}/reset-password`});if(e)throw e;setInfo('Password reset instructions have been sent to your email.');}
     catch(e){setError(e.message||'Could not send the reset email.');}
     finally{setBusy(false);}
   }
@@ -211,4 +212,4 @@ function App() {
     <div className="toast" aria-live="polite">{notice&&<span>{notice}</span>}</div>
   </>;
 }
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(window.location.pathname.replace(/\/$/, '') === '/reset-password' ? <ResetPassword/> : <App/>);
