@@ -29,7 +29,7 @@ export async function createListing(input) {
 }
 export async function browseListings({ search = '', categoryId = null, region = null, city = null, limit = 40 } = {}) {
   if (!supabase) return { data: [], error: new Error('MERK backend is not configured yet.') };
-  let request = supabase.from('listings').select('*, categories(name), listing_images(storage_path,sort_order), profiles(display_name,region,city)').eq('status','active').order('created_at',{ascending:false}).limit(limit);
+  let request = supabase.from('listings').select('*, categories(name), listing_images(storage_path,sort_order), profiles:profiles!listings_seller_id_fkey(display_name,region,city)').eq('status','active').order('created_at',{ascending:false}).limit(limit);
   if (categoryId) request = request.eq('category_id', categoryId);
   if (region) request = request.eq('region', region);
   if (city) request = request.eq('city', city);
