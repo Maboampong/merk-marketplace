@@ -1,0 +1,12 @@
+begin;
+create table if not exists public.seller_contacts (seller_id uuid primary key references public.profiles(id) on delete cascade, phone text not null check (char_length(phone)<=30), visible boolean not null default false);
+alter table public.seller_contacts enable row level security;
+revoke all on public.seller_contacts from anon,authenticated;
+grant select,insert,update on public.seller_contacts to authenticated;
+drop policy if exists contact_read on public.seller_contacts;
+create policy contact_read on public.seller_contacts for select to authenticated using (seller_id=auth.uid() or (visible and exists(select 1 from public.listings l where l.seller_id=seller_contacts.seller_id and l.status='active')));
+drop policy if exists contact_insert on public.seller_contacts;
+create policy contact_insert on public.seller_contacts for insert to authenticated with check(seller_id=auth.uid());
+drop policy if exists contact_update on public.seller_contacts;
+create policy contact_update on public.seller_contacts for update to authenticated using(seller_id=auth.uid()) with check(seller_id=auth.uid());
+commit;
