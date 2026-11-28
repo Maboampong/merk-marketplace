@@ -97,3 +97,5 @@
 /* Keep account entry readable at the existing navigation position. */
 .actions .signin{white-space:nowrap;font-size:clamp(.78rem,1vw,.94rem)}
 .merk-suggest-menu{max-height:min(420px,55vh);overflow-y:auto;overscroll-behavior:contain}
+
+.auth-mail-help{border-top:1px solid #b9d9c3;margin-top:10px;padding-top:10px;font-size:14px}.auth-mail-help p{margin:5px 0 9px;line-height:1.5}.auth-mail-help a{color:#185f38;text-decoration:underline;font-weight:700}.auth-mail-hint{background:#fff6e6;color:#664500;border:1px solid #ecd5a6;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.5;margin:12px 0}.auth-modal{max-height:calc(100dvh - 32px);overflow-y:auto}
