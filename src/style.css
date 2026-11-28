@@ -94,3 +94,6 @@
 .hero .searchbox{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:8px;align-items:center;overflow:visible}.hero .searchbox select{font-size:12px;max-width:100%;padding:10px 4px}.hero .searchbox input{min-width:0;width:100%}.hero .searchbox button{padding:12px 15px}.merk-suggest-menu{right:auto;width:max(100%,280px);max-width:min(420px,calc(100vw - 40px));max-height: min(420px,55vh);overflow:auto;overscroll-behavior:contain}.merk-suggest-menu [role=option]{min-height:44px}.merk-suggest-menu [role=option]:last-child{border-bottom:0}
 @media(max-width:1150px){.hero .searchbox{grid-template-columns:22px minmax(0,1fr) auto}.hero .searchbox .merk-suggest{grid-column:2/4}.hero .searchbox select{grid-column:1/3;width:100%}.hero .searchbox button{grid-column:3}}
 @media(max-width:1000px){.hero-art .hero-stamp{font-size:clamp(18px,5vw,30px)}}
+/* Keep account entry readable at the existing navigation position. */
+.actions .signin{white-space:nowrap;font-size:clamp(.78rem,1vw,.94rem)}
+.merk-suggest-menu{max-height:min(420px,55vh);overflow-y:auto;overscroll-behavior:contain}
