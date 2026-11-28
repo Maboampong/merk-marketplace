@@ -1,0 +1,6 @@
+# Preventive maintenance update
+Replace src/main.jsx, src/SearchSuggest.jsx, src/pages/SearchResults.jsx, src/pages/Inbox.jsx and src/pages/EditListing.jsx. No SQL changes in this package. Keep prior database migrations and environment variables.
+
+Category browsing now uses the full search route rather than filtering the newest 100 homepage records. Search uses ID cursor pagination and reuses inventory when typing another query in the same category. This still retrieves all inventory for an unrestricted category; indexed server-side search remains necessary for scale. Autocomplete cancels obsolete requests. Inbox polling no longer overlaps within a conversation; composing is disabled during sending to prevent losing newly typed text. Invalid history arrays and empty edit uploads are rejected. Images on cards lazy-load. Sign-out returns to home.
+
+Pending: database policy audit, transactional upload cleanup (do not delete files after an ambiguous RPC response), dynamic sitemap, dependency lockfile and production build, authenticated browser tests. No live changes made. Test with guest, buyer, seller, admin roles; check search, category navigation, sign-out, messaging, listing edits, recovery and mobile. Use a staging deployment first.
