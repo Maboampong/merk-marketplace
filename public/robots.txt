@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
-Sitemap: https://merkmarketplace.com/sitemap.xml
+
+Sitemap: https://www.merkmarketplace.com/sitemap.xml
