@@ -10,7 +10,7 @@ import './style.css';
 import Account, {checked} from './pages/Account.jsx';
 import ProductDetail from './pages/ProductDetail.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
-import { supabase, backendConfigured, recoveryRoute } from './lib/supabase';
+import { supabase, publicSupabase, logPublicError, backendConfigured, recoveryRoute } from './lib/supabase';
 
 const categoryIcons = {
   'Vehicles': CarFront, 'Property': House, 'Phones & Tablets': Smartphone,
@@ -235,18 +235,18 @@ function App() {
   async function loadCategories() {
     setCategoryError('');
     if(!supabase) {setCategoryError('Database connection is not configured.');return;}
-    const {data,error}=await supabase.from('categories').select('id,name,slug').eq('is_active',true).order('sort_order');
-    if(error) {setCategoryError(error.message);return;}
+    const {data,error}=await publicSupabase.from('categories').select('id,name,slug').eq('is_active',true).order('sort_order');
+    if(error) {logPublicError('categories',error);setCategoryError(error.message);return;}
     if(!data?.length)setCategoryError('No active categories returned by the database.');
     setCategories(data||[]);
   }
   async function loadListings() {
     if(!supabase) {setLoadError('MERK database connection is not configured.');setLoading(false);return;}
     setLoading(true);setLoadError('');
-    const {data,error}=await supabase.from('listings')
+    const {data,error}=await publicSupabase.from('listings')
       .select('id,seller_id,title,description,price,currency,condition,region,city,area,created_at,categories(name),listing_images(storage_path,sort_order)')
       .eq('status','active').order('created_at',{ascending:false}).limit(100);
-    if(error) {setLoadError(error.message);setListings([]);setLoading(false);return;}
+    if(error) {logPublicError('listings',error);setLoadError(error.message);setLoading(false);return;}
     const items=(data||[]).map(item=>{
       const sorted=(item.listing_images||[]).sort((a,b)=>a.sort_order-b.sort_order);
       const image=sorted[0]?.storage_path ? supabase.storage.from('listing-images').getPublicUrl(sorted[0].storage_path).data.publicUrl : null;
@@ -255,7 +255,7 @@ function App() {
     setListings(items);setLoading(false);
   }
   useEffect(()=>{
-    if(!supabase) {setLoading(false);setLoadError('MERK database connection is not configured.');return;}
+    if(!supabase) {setLoading(false);setLoadError('MERK database connection is not configured.');setCategoryError('Database connection is not configured.');return;}
     supabase.auth.getSession().then(({data})=>setSession(data.session));
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));
     loadCategories();loadListings();
