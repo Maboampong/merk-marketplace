@@ -109,3 +109,39 @@
 .hero .searchbox > svg{display:block;width:22px;height:22px;margin:0;justify-self:center;align-self:center;flex-shrink:0;color:#59636c;stroke-width:2;pointer-events:none;}
 .hero .searchbox .merk-suggest input{padding-left:0;min-width:0;}
 @media(max-width:1150px){.hero .searchbox{grid-template-columns:36px minmax(0,1fr) auto;}}
+
+/* MERK full-screen workspaces: append to the END of src/style.css */
+.overlay:has(> .listing-modal) { padding: 0; place-items: stretch; }
+.overlay > .modal.listing-modal {
+  box-sizing: border-box; width: 100%; max-width: none;
+  height: 100%; max-height: none; min-width: 0; min-height: 0;
+  border-radius: 0; overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain; padding: 32px max(24px, calc((100% - 1100px)/2));
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+  color: #18232d; background: #fff;
+}
+body:has(.overlay > .listing-modal) { overflow: hidden; }
+.overlay > .listing-modal > h2 { padding-right: 50px; }
+.overlay > .listing-modal > .close { position: sticky; top: 8px; float: right; z-index: 2; width: 44px; height: 44px; cursor: pointer; }
+.listing-modal *, .listing-modal *::before, .listing-modal *::after { box-sizing: border-box; }
+.listing-modal .two, .merk-profile-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; align-items: start; }
+.listing-modal .two > *, .merk-profile-form > *, .merk-edit-form fieldset { min-width: 0; }
+.listing-modal label { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; font-weight: 700; }
+.listing-modal input:not([type=checkbox]):not([type=radio]), .listing-modal select, .listing-modal textarea { display: block; width: 100%; max-width: 100%; min-width: 0; margin: 0; padding: 12px; font: inherit; font-size: 16px; border: 1px solid #cbd3da; border-radius: 8px; background: #fff; color: #18232d; }
+.listing-modal textarea { min-height: 120px; resize: vertical; }
+.merk-profile-form > .avatar-settings, .merk-profile-form > .merk-bio-field, .merk-profile-form > .merk-contact-checkbox { grid-column: 1 / -1; }
+.merk-profile-form .merk-bio-field textarea { min-height: 180px; }
+.merk-profile-form .merk-contact-checkbox { flex-direction: row; align-items: center; font-weight: 500; }
+.merk-contact-checkbox input { flex: 0 0 auto; width: 20px; height: 20px; }
+.account-panel .account-row { border: 1px solid #dfe4e7; border-radius: 12px; padding: 20px; margin: 16px 0; }
+.account-panel .review-photo { max-width: 100%; height: auto; max-height: 300px; object-fit: contain; }
+.account-panel .account-tabs { display: flex; flex-wrap: wrap; gap: 10px; }
+.account-panel button, .listing-modal .sell { min-height: 44px; white-space: normal; }
+.merk-edit-form fieldset { border: 0; padding: 0; margin: 0; }
+@media (max-width: 700px) {
+  .overlay > .modal.listing-modal { padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  .listing-modal .two, .merk-profile-form { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .account-panel .account-row { padding: 14px; }
+  .merk-profile-form > button { width: 100%; }
+  .account-panel .account-tabs button { flex: 1 1 42%; }
+}
