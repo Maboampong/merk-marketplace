@@ -5,6 +5,13 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_S
 
 export const recoveryRoute = window.location.pathname.replace(/\/$/, '') === '/reset-password' || new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
 export const supabase = url && anonKey ? createClient(url, anonKey) : null;
+// Public reads must never inherit a stale or signed-in account session.
+export const publicSupabase = url && anonKey ? createClient(url, anonKey, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'merk-public-read' }
+}) : null;
+export function logPublicError(operation, error) {
+  console.error(`[MERK public] ${operation}`, {code: error?.code, message: error?.message, details: error?.details, hint: error?.hint});
+}
 export const backendConfigured = Boolean(supabase);
 
 export async function signUp({ email, password, displayName }) {
@@ -29,7 +36,7 @@ export async function createListing(input) {
 }
 export async function browseListings({ search = '', categoryId = null, region = null, city = null, limit = 40 } = {}) {
   if (!supabase) return { data: [], error: new Error('MERK backend is not configured yet.') };
-  let request = supabase.from('listings').select('*, categories(name), listing_images(storage_path,sort_order), profiles:profiles!listings_seller_id_fkey(display_name,region,city)').eq('status','active').order('created_at',{ascending:false}).limit(limit);
+  let request = publicSupabase.from('listings').select('*, categories(name), listing_images(storage_path,sort_order), profiles:profiles!listings_seller_id_fkey(display_name,region,city)').eq('status','active').order('created_at',{ascending:false}).limit(limit);
   if (categoryId) request = request.eq('category_id', categoryId);
   if (region) request = request.eq('region', region);
   if (city) request = request.eq('city', city);
