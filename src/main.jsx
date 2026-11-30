@@ -1,3 +1,4 @@
+import InviteFriends from './components/InviteFriends.jsx';
 import {HeaderAvatar} from './pages/Avatar.jsx';
 import Footer from './pages/Footer.jsx';
 import SearchSuggest from './SearchSuggest.jsx';
@@ -297,6 +298,7 @@ function App() {
     </main>}
     {help&&<div className="merk-help-overlay" onClick={()=>setHelp(false)}><section role="dialog" aria-modal="true" aria-label="How MERK works" onClick={e=>e.stopPropagation()}><button autoFocus aria-label="Close" onClick={()=>setHelp(false)}><X/></button><h2>How MERK works</h2><p>Explore products, contact sellers, chat securely, inspect items before paying, or submit your own listings for approval. Manage everything in My MERK.</p></section></div>}
     {notice&&(detailId||account)&&<div className="merk-global-notice" role="status" onClick={()=>setNotice('')}>{notice} <X size={16}/></div>}
+    {!account && !detailId && !searchCriteria && !explore && <InviteFriends />}
     <Footer navigate={navigate} onSell={openSell} onCookies={()=>setCookieOpen(true)} onReport={()=>{setNotice('Open the relevant listing and use Report listing.');navigate(null,'listings');}}/>
 
     {session&&reviewNotices.length>0&&<aside className="merk-review-notice" role="status"><b>MERK listing review update</b><p>{reviewNotices.length} declined listing(s). Open My listings to read the private reasons.</p><button className="plain" onClick={()=>{setAccount('listings');setReviewNotices([]);}}>View My listings</button><button className="plain" onClick={()=>setReviewNotices([])}>Dismiss</button></aside>}

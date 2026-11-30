@@ -1,0 +1,13 @@
+import React, {useState, useId} from 'react';
+import './InviteFriends.css';
+export default function InviteFriends() {
+  const id = useId();
+  const [notice,setNotice] = useState('');
+  const [audience,setAudience] = useState('friends');
+  const link = 'https://www.merkmarketplace.com/?utm_source=invite&utm_medium=referral&utm_campaign=merk_growth';
+  const messages = {friends:'Discover MERK Marketplace! Find better deals and sell items you no longer use for free.', sellers:'Have products to sell? Post your listings for free on MERK and connect directly with buyers across Ghana.', buyers:'Looking for phones, laptops or other great deals? Discover MERK Marketplace.'};
+  const message = messages[audience]+'\n'+link;
+  async function copy(){try{await navigator.clipboard.writeText(message);setNotice('Invitation copied.');}catch{setNotice('Copy the invitation manually from the box below.');}}
+  async function share(){if(!navigator.share)return copy();try{await navigator.share({title:'MERK Marketplace',text:messages[audience],url:link});}catch(e){if(e.name!=='AbortError')setNotice('Sharing unavailable. Try Copy invitation.');}}
+  return <section className="merk-invite" aria-labelledby={id+'-title'}><span className="merk-invite-kicker">GROW WITH MERK</span><h2 id={id+'-title'}>Good deals are better shared.</h2><p>Invite friends, buyers and local businesses to Ghana’s marketplace.</p><label htmlFor={id+'-audience'}>Who are you inviting?</label><select id={id+'-audience'} value={audience} onChange={e=>{setAudience(e.target.value);setNotice('');}}><option value="friends">Friends and family</option><option value="sellers">Sellers and businesses</option><option value="buyers">Buyers</option></select><label htmlFor={id+'-message'}>Your ready-to-share invitation</label><textarea id={id+'-message'} readOnly value={message} rows={4} onFocus={e=>e.target.select()}/><div className="merk-invite-actions"><a className="merk-wa" href={'https://wa.me/?text='+encodeURIComponent(message)} target="_blank" rel="noopener noreferrer">WhatsApp</a><a className="merk-fb" href={'https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(link)} target="_blank" rel="noopener noreferrer">Facebook</a><a href={'mailto:?subject='+encodeURIComponent('Discover MERK Marketplace')+'&body='+encodeURIComponent(message)}>Email</a><button type="button" onClick={copy}>Copy invitation</button><button type="button" onClick={share}>More sharing options</button></div><div role="status" aria-live="polite">{notice}</div><small>Share with people who may genuinely benefit from MERK.</small></section>;
+}
