@@ -1,0 +1,14 @@
+/* Casual copy deterrence, limited to homepage content. */
+#root.merk-protect-home > :is(header, main, .merk-invite, .merk-footer),
+#root.merk-protect-home > :is(header, main, .merk-invite, .merk-footer) * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+#root.merk-protect-home > :is(header, main, .merk-invite, .merk-footer) :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="dialog"] *, [data-allow-copy], [data-allow-copy] *) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+#root.merk-protect-home > :is(header, main, .merk-invite, .merk-footer) img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}

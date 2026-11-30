@@ -8,6 +8,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Search, MapPin, Heart, Menu, X, Plus, ShieldCheck, ChevronDown, SlidersHorizontal, Smartphone, CarFront, House, Laptop, Sofa, Shirt, Sparkles, Wrench, HardHat, Bike, Baby, Sprout, PawPrint, BriefcaseBusiness, FileUser, Factory, Package, ArrowRight, MessageCircle, Camera } from 'lucide-react';
 import './style.css';
+import './HomepageProtection.css';
 import Account, {checked} from './pages/Account.jsx';
 import ProductDetail from './pages/ProductDetail.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
@@ -284,6 +285,36 @@ function App() {
   }
   const renderCard=p=><article className="product" key={p.id}><div className="product-photo"><button className="merk-photo-link" aria-label={`View ${p.title}`} onClick={()=>setDetail(p)}>{p.image?<img loading="lazy" decoding="async" src={p.image} alt={p.title}/>:<span className="photo-emoji"><Package size={48}/></span>}</button><button className="heart" title="Save listing" disabled={actionBusy} aria-pressed={saved.includes(p.id)} onClick={()=>favorite(p)}><Heart size={18} fill={saved.includes(p.id)?'currentColor':'none'}/></button></div><div className="product-info"><small>{p.category} · {conditionLabels[p.condition]||p.condition}</small><h3><button className="plain product-title" onClick={()=>{setDetail(p);}}>{p.title}</button></h3><strong>{money(p.price)}</strong><div className="product-bottom"><span><MapPin size={13}/>{p.location}</span><button title="Contact seller" disabled={actionBusy} onClick={()=>contact(p)}><MessageCircle size={17}/></button></div></div></article>;
   const categoryList=categories.length?categories.map(c=>[c.name,categoryIcons[c.name]||Package]):[];
+  const protectHomepage = !account && !detailId && !searchCriteria && !explore;
+  useEffect(() => {
+    if (!protectHomepage) return;
+    const root = document.getElementById('root');
+    const protectedArea = '#root > header, #root > main, #root > .merk-invite, #root > .merk-footer';
+    const allowed = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [data-allow-copy]';
+    const isAllowed = node => (node instanceof Element ? node : node?.parentElement)?.closest(allowed);
+    function onCopy(event) {
+      if (isAllowed(event.target)) return;
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+      if (isAllowed(selection.anchorNode) && isAllowed(selection.focusNode)) return;
+      const range = selection.getRangeAt(0);
+      if ([...document.querySelectorAll(protectedArea)].some(el => range.intersectsNode(el))) {
+        event.preventDefault();
+      }
+    }
+    function onDrag(event) {
+      if (event.target instanceof Element && event.target.closest(protectedArea) &&
+          event.target.closest('img') && !isAllowed(event.target)) event.preventDefault();
+    }
+    root.classList.add('merk-protect-home');
+    document.addEventListener('copy', onCopy);
+    document.addEventListener('dragstart', onDrag);
+    return () => {
+      root.classList.remove('merk-protect-home');
+      document.removeEventListener('copy', onCopy);
+      document.removeEventListener('dragstart', onDrag);
+    };
+  }, [protectHomepage]);
   return <>
     <header><div className="top wrap"><a className="logo" href="#" onClick={e=>navigate(e,'home')}><span>MERK</span><b>.</b></a><div className="tagline">Ghana’s marketplace</div><nav><a href="#categories" onClick={e=>navigate(e,'categories')}>Categories</a><a href="?page=explore" onClick={e=>navigate(e,'explore')}>Explore</a><a href="#how" onClick={e=>{e.preventDefault();setMenu(false);setHelp(true);}}>How it works</a></nav><div className="actions">{session&&<button className="plain" onClick={()=>openAccount('listings')}>My MERK</button>}{session&&<button className="plain" onClick={()=>openInbox()}>Messages</button>}<button className="plain signin" onClick={()=>session?logout():setAuthOpen(true)}>{session?'Sign out':'Sign up / Sign in'}</button><button className="sell" onClick={openSell}><Plus size={17}/> Sell on MERK</button></div>{session&&<HeaderAvatar key={session.user.id} user={session.user} onClick={()=>{setMenu(false);openAccount('profile');}}/>}<button className="mobile-menu" onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button></div>{menu&&<div className="mobile-nav"><a href="#categories" onClick={e=>navigate(e,'categories')}>Categories</a><a href="?page=explore" onClick={e=>navigate(e,'explore')}>Explore</a><a href="#how" onClick={e=>{e.preventDefault();setMenu(false);setHelp(true);}}>How it works</a><button className="plain" onClick={()=>session?logout():setAuthOpen(true)}>{session?'Sign out':'Sign up / Sign in'}</button>{session&&<button className="plain" onClick={()=>openAccount('listings')}>My MERK</button>}{session&&<button className="plain" onClick={()=>openInbox()}>Messages</button>}<button className="plain" onClick={openSell}>Sell on MERK</button></div>}</header>
     {account&&typeof account==='string'&&account!=='messages' ? (session?<Account key={session.user.id+':'+account} user={session.user} initial={account} onClose={()=>navigate(null,'home')} onSell={openSell} onTab={openAccount} onChanged={()=>{loadSaved();loadListings();}}/>:<main className="wrap"><p>Sign in to access My MERK.</p><button className="sell" onClick={()=>setAuthOpen(true)}>Sign in</button></main>) : session&&account&&(account==='messages'||typeof account==='object') ? <Inbox user={session.user} initial={account} onClose={()=>navigate(null,'home')}/> : detailId ? <ProductDetail key={detailId} id={detailId} onBack={()=>setDetail(null)} onOpen={setDetail} onContact={contact} onSave={favorite} onReport={report} saved={saved} busy={actionBusy} userId={session?.user?.id} onSignIn={()=>setAuthOpen(true)} onInbox={()=>openInbox()} onNotice={setNotice} onClosed={()=>{loadListings();loadSaved();}}/> : searchCriteria ? <SearchResults criteria={searchCriteria} categories={categories} onSearch={openSearch} onHome={()=>navigate(null,'home')} renderCard={renderCard}/> : <main className={explore?'merk-explore':''}>
