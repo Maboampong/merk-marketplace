@@ -145,3 +145,6 @@ body:has(.overlay > .listing-modal) { overflow: hidden; }
   .merk-profile-form > button { width: 100%; }
   .account-panel .account-tabs button { flex: 1 1 42%; }
 }
+
+/* Compact, flat skyline with a seamless footer edge. */
+.ghana-skyline.skyline-original{width:100%;height:clamp(54px, 12vw, 145px);max-height:145px;object-fit:fill;background:#eef2f5;}
