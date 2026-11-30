@@ -1,5 +1,1 @@
-MERK Growth Engine — sharing stage
-Base: merk-marketplace-main(4).zip
-Replace src/main.jsx; create src/components/InviteFriends.jsx and src/components/InviteFriends.css. Commit all three together. If main.jsx has changed since the archive, merge only the import and InviteFriends render line instead of replacing newer code.
-No new dependencies or database changes. Vercel should rebuild. Test on desktop and mobile: audience selector, copy, WhatsApp, Facebook, email and native share. Check existing login and listing flows.
-UTM tags support aggregate analytics if Analytics is configured. No individual referral attribution, scheduled emails, QR codes or admin reports are implemented. No automatic messages are sent. Production build not run.
+Replace root index.html only if unchanged since merk-marketplace-main(4).zip. Otherwise merge the social metadata block into current head, replacing existing og: and twitter: tags. Preserve newer analytics and verification scripts. Upload public/merk-social-preview.jpg into public. Commit both, wait for Vercel Ready, open https://www.merkmarketplace.com/merk-social-preview.jpg and use https://developers.facebook.com/tools/debug/ to scrape again. Previews depend on platform caching and support. No live deployment tested. Existing banner reused and adapted.
