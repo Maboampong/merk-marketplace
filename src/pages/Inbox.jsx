@@ -1,6 +1,6 @@
 import React,{useEffect,useState,useRef} from 'react';
 import {supabase} from '../lib/supabase';
-import {checked} from './Account';
+import {checked} from '../lib/checked.js';
 export default function Inbox({user,initial,onClose}){
  const [rows,setRows]=useState([]),[id,setId]=useState(initial?.id||null),[messages,setMessages]=useState([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true); const end=useRef(null);
  useEffect(()=>{let live=true,running=false;async function load(){if(running)return;running=true;try{const r=await checked(supabase.from('conversations').select('id,buyer_id,seller_id,listing_id,listings(title)').or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`).order('last_message_at',{ascending:false}));if(live){setRows(r);setLoading(false);}}catch(e){if(live){setError(e.message);setLoading(false);}}finally{running=false;}}load();const t=setInterval(load,5000);return()=>{live=false;clearInterval(t);};},[user.id]);

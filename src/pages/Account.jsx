@@ -3,7 +3,8 @@ import Avatar from './Avatar.jsx';
 import React,{useEffect,useState} from 'react';
 import EditListing from './EditListing';
 import {supabase} from '../lib/supabase';
-export async function checked(request){const {data,error}=await request;if(error)throw error;return data;}
+import {checked} from "../lib/checked.js";
+export {checked};
 export default function Account({user,initial='listings',onClose,onChanged,onSell,onTab}){
  const [tab,setTab]=useState(typeof initial==='string'?initial:'messages'),[rows,setRows]=useState([]),[roles,setRoles]=useState([]),[thread,setThread]=useState(typeof initial==='object'?initial:null),[messages,setMessages]=useState([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[profile,setProfile]=useState({});
  const [viewTotals,setViewTotals]=useState(null);
