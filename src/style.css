@@ -166,3 +166,14 @@ body:has(.overlay > .listing-modal) { overflow: hidden; }
 
 /* Dedicated seller dashboard */
 .merk-account-page{padding:24px 16px;min-height:65vh}.merk-account-page .account-panel{position:relative;width:100%;max-width:none;max-height:none;overflow:visible;background:white;border-radius:14px;padding:24px}.merk-listing-row{display:flex;align-items:flex-start;gap:16px;padding:14px 0;border-bottom:1px solid #e5e7eb}.merk-listing-thumb{width:112px;height:90px;flex:none;background:#f3f4f6;border-radius:8px;overflow:hidden;display:grid;place-items:center;font-size:11px}.merk-listing-thumb img{width:100%;height:100%;object-fit:cover}.merk-listing-content{min-width:0;flex:1;overflow-wrap:anywhere}.merk-listing-meta{display:block;font-size:11px;color:#64748b;margin:4px 0 10px}.merk-listing-row p{font-size:12px;margin:5px 0}.merk-listing-row button{font-size:12px;margin:3px}.merk-post-ad{margin:12px 0}.merk-account-page input,.merk-account-page textarea,.listing-modal input,.listing-modal textarea{font-size:16px}.merk-account-page .account-tabs{flex-wrap:wrap}@media(max-width:600px){.merk-account-page{padding:10px}.merk-account-page .account-panel{padding:14px}.merk-listing-thumb{width:76px;height:76px}.merk-listing-row{gap:10px}.merk-listing-content>b{font-size:14px}}
+
+/* Larger, balanced homepage product orbit. */
+.hero .hero-art{width:min(440px,calc(100% - 24px));aspect-ratio:1;overflow:visible}
+.hero .hero-art .hero-car{left:50%;top:13%;width:53%;height:25%}
+.hero .hero-art .hero-phones{left:16%;top:40%;width:32%;height:35%}
+.hero .hero-art .hero-gamepad{left:84%;top:40%;width:32%;height:30%}
+.hero .hero-art .hero-washer{left:25%;top:81%;width:29%;height:36%}
+.hero .hero-art .hero-shoes{left:75%;top:81%;width:38%;height:32%}
+.hero .hero-art .hero-stamp{font-size:clamp(16px,4.8vw,25px);max-width:34%}
+@media(min-width:1001px){.hero .hero-art{width:clamp(350px,36vw,460px);margin:8px 0}.hero .hero-art .hero-stamp{font-size:clamp(20px,2vw,28px)}}
+@media(max-width:650px){.hero .hero-art{width:min(390px,calc(100% - 24px));margin:0 auto 22px}}
