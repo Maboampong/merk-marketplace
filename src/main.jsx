@@ -50,12 +50,13 @@ function AuthModal({ onClose, onNotice }) {
         setPendingPhone(false); setMode('login'); return;
       }
       if(mode==='register') {
+        if(fields.get('adult_confirmation')!=='on') throw new Error('You must be 18 or older to register on MERK.');
         if(method==='email') {
-          const {data,error:e2}=await supabase.auth.signUp({email:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password,options:{data:{display_name:name.trim()},emailRedirectTo:window.location.origin}});
+          const {data,error:e2}=await supabase.auth.signUp({email:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password,options:{data:{display_name:name.trim(),adult_self_declared:true},emailRedirectTo:window.location.origin}});
           if(e2) throw e2;
           if(data.session){onNotice('Your account is ready.');onClose();return;} setEmailRequest('verification'); setInfo('Check your email for the verification link to activate your MERK account.');
         } else {
-          const {error:e2}=await supabase.auth.signUp({phone:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password,options:{data:{display_name:name.trim()}}});
+          const {error:e2}=await supabase.auth.signUp({phone:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password,options:{data:{display_name:name.trim(),adult_self_declared:true}}});
           if(e2) throw e2;
           setIdentity(identity); setPendingPhone(true); setInfo('Enter the SMS verification code sent to your phone.');
         }
@@ -92,6 +93,7 @@ function AuthModal({ onClose, onNotice }) {
       <label>{method==='email'?'Email address':'Phone number'}<input id="merk-username" name="username" key={method} defaultValue={identity} onChange={e=>setIdentity(e.target.value)} required autoComplete="username" type={method==='email'?'email':'tel'} placeholder={method==='email'?'you@example.com':'+233XXXXXXXXX'}/></label>
       <label>Password<input id="merk-password" name="password" key={mode+method} required type={showPassword?"text":"password"} minLength={mode==='register'?8:undefined} autoComplete={mode==='register'?'new-password':'current-password'} placeholder={mode==='register'?"At least 8 characters":"Enter your password"}/><button type="button" className="auth-reset" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide password":"Show password"}</button></label>
     </>}
+    {!pendingPhone&&mode==='register'&&<label><input type="checkbox" name="adult_confirmation" required/> I am at least 18 years old and accept the <a href="/legal/terms.html" target="_blank" rel="noopener noreferrer">Terms of Use</a>.</label>}
     {pendingPhone&&<label>SMS verification code<input value={otp} onChange={e=>setOtp(e.target.value)} required inputMode="numeric" placeholder="Enter the code sent to your phone"/></label>}
     {error&&<div className="auth-error" role="alert">{error}</div>}{info&&<div className="auth-info" role="status">{info}{emailRequest&&<div className="auth-mail-help"><strong>Can't find the email?</strong><p>Wait a few minutes, then check Spam or Junk and other inbox tabs. In Gmail, select Not spam if you recognise the email you requested. Check that the sender and link are legitimate before opening. Never share your verification or reset link.</p><a href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Open Gmail</a></div>}</div>}
     <button className="sell submit" type="submit" disabled={busy}>{busy?'Please wait…':pendingPhone?'Verify phone':mode==='register'?'Create my account':'Sign in'}</button>
@@ -126,6 +128,7 @@ function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloa
       if(authError) throw authError;
       if(!user) throw new Error('Please sign in before posting an item.');
 
+      if(f.get('policy_confirmation')!=='on') throw new Error('Confirm the listing rules before submitting.');
       const categoryId=f.get('category_id');
       const title=String(f.get('title')||'').trim();
       const description=String(f.get('description')||'').trim();
@@ -197,6 +200,7 @@ function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloa
       {busy&&<small role="status">{progress}</small>}
     </section>
     {error&&<div className="auth-error" role="alert">{error}</div>}
+    <label><input type="checkbox" name="policy_confirmation" required/> I confirm this listing follows the <a href="/legal/listing-rules.html" target="_blank" rel="noopener noreferrer">MERK listing rules</a> and I have permission to use its images.</label>
     <button className="sell submit" type="submit" disabled={busy}>{busy?'Submitting your listing…':'Submit for review'}</button>
   </form></div>;
 }

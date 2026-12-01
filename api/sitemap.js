@@ -1,5 +1,5 @@
 const base='https://www.merkmarketplace.com';
-const fixed=['/','/?page=explore','/legal/terms.html','/legal/privacy.html','/legal/cookies.html','/legal/copyright.html','/guides/'];
+const fixed=['/','/?page=explore','/legal/terms.html','/legal/privacy.html','/legal/cookies.html','/legal/copyright.html','/legal/listing-rules.html','/guides/'];
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 export default async function handler(req,res){
  try{
