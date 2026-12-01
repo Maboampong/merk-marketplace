@@ -1,0 +1,13 @@
+const base='https://www.merkmarketplace.com';
+const fixed=['/','/?page=explore','/legal/terms.html','/legal/privacy.html','/legal/cookies.html','/legal/copyright.html','/guides/'];
+const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+export default async function handler(req,res){
+ try{
+ const url=process.env.VITE_SUPABASE_URL, key=process.env.VITE_SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+ if(!url||!key)throw Error('Missing public database configuration');
+ let ids=[],cursor='';
+ while(ids.length<49990){const q=new URL('/rest/v1/listings',url);q.searchParams.set('select','id');q.searchParams.set('status','eq.active');q.searchParams.set('order','id.asc');q.searchParams.set('limit','500');if(cursor)q.searchParams.set('id','gt.'+cursor);const r=await fetch(q,{headers:{apikey:key},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Database request failed');const rows=await r.json();if(!rows.length)break;for(const row of rows){if(/^[0-9a-f-]{36}$/i.test(row.id))ids.push(row.id);}const next=rows.at(-1).id;if(next===cursor)throw Error('Pagination failed');cursor=next;}
+ const paths=[...fixed,...ids.slice(0,49990).map(id=>'/?listing='+encodeURIComponent(id))];
+ res.setHeader('Content-Type','application/xml; charset=utf-8');res.setHeader('Cache-Control','public, s-maxage=300');res.status(200).send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(p=>'<url><loc>'+escape(base+p)+'</loc></url>').join('')+'</urlset>');
+ }catch(e){res.setHeader('Cache-Control','no-store');res.status(503).send('Sitemap temporarily unavailable');}
+}
