@@ -1,6 +1,36 @@
 {
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "listing"
+        }
+      ],
+      "destination": "/api/listing-page"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "page"
+        }
+      ],
+      "destination": "/api/listing-page"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "panel"
+        }
+      ],
+      "destination": "/api/listing-page"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     },
