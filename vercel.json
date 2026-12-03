@@ -5,6 +5,23 @@
       "has": [
         {
           "type": "query",
+          "key": "page",
+          "value": "explore"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "listing"
+        }
+      ],
+      "destination": "/api/legacy-explore"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
           "key": "listing"
         }
       ],
