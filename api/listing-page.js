@@ -1,0 +1,25 @@
+const base='https://www.merkmarketplace.com';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export default async function handler(req,res){
+ res.setHeader('Cache-Control','no-store');
+ const id=typeof req.query.listing==='string'?req.query.listing:'';
+ const host=String(req.headers.host||'');
+ const origin=host==='www.merkmarketplace.com'||host==='merkmarketplace.com'?`https://${host}`:process.env.VERCEL_URL?`https://${process.env.VERCEL_URL}`:base;
+ try{
+ const template=await fetch(origin+'/index.html',{signal:AbortSignal.timeout(8000)});if(!template.ok)throw Error('HTML unavailable');let html=await template.text();
+ let status=200, row=null;
+ if(id){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))status=404;else{
+ const key=process.env.VITE_SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+ if(!key||!process.env.VITE_SUPABASE_URL)throw Error('Database configuration missing');
+ const url=new URL('/rest/v1/listings',process.env.VITE_SUPABASE_URL);url.searchParams.set('select','id,title,description,price,city,region');url.searchParams.set('id','eq.'+id);url.searchParams.set('status','eq.active');
+ const r=await fetch(url,{headers:{apikey:key},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Database unavailable');row=(await r.json())[0];if(!row)status=404;
+ }}
+ const canonical=row?base+'/?listing='+encodeURIComponent(row.id):base+'/';
+ const title=row?`${row.title} in ${row.city||row.region||'Ghana'} | MERK`:status===404?'Listing unavailable | MERK':'MERK Marketplace Ghana | Buy & Sell Online for Free';
+ const desc=row?String(row.description||row.title).replace(/\s+/g,' ').slice(0,155):'Buy and sell across Ghana on MERK Marketplace.';
+ html=html.replace(/<title>[^]*?<\/title>/i,()=>`<title>${esc(title)}</title>`).replace(/<link rel="canonical"[^>]*>/i,()=>`<link rel="canonical" href="${esc(canonical)}"/>`).replace(/<meta name="robots"[^>]*>/i,()=>`<meta name="robots" content="${row?'index, follow':'noindex, follow'}"/>`);
+ for(const [attr,name,value] of [['name','description',desc],['property','og:title',title],['property','og:description',desc],['property','og:url',canonical],['name','twitter:title',title],['name','twitter:description',desc]])html=html.replace(new RegExp(`<meta ${attr}="${name}"[^>]*>`,'i'),()=>`<meta ${attr}="${name}" content="${esc(value)}"/>`);
+ if(row)html=html.replace('<div id="root"></div>',()=>`<div id="root"><main><h1>${esc(row.title)}</h1><p>${esc(row.description)}</p><p>${esc(row.city||'')} ${esc(row.region||'')}</p><p>GH₵ ${esc(row.price)}</p><a href="/">Browse MERK Marketplace</a></main></div>`);
+ if(!row)res.setHeader('X-Robots-Tag','noindex, follow');res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(status).send(html);
+ }catch(e){return res.status(503).send('Marketplace temporarily unavailable. Please retry.');}
+}
