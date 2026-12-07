@@ -3,6 +3,11 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  const id=typeof req.query.listing==='string'?req.query.listing:'';
+ // Defensive fallback if the legacy rewrite is bypassed. Preserve listing routes.
+ if(!Object.hasOwn(req.query,'listing') && req.query.page==='explore'){
+  res.setHeader('Location',base+'/');
+  return res.status(308).end();
+ }
  const host=String(req.headers.host||'');
  const origin=host==='www.merkmarketplace.com'||host==='merkmarketplace.com'?`https://${host}`:process.env.VERCEL_URL?`https://${process.env.VERCEL_URL}`:base;
  try{
