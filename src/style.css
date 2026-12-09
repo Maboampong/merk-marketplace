@@ -202,3 +202,17 @@ body:has(.overlay > .listing-modal) { overflow: hidden; }
 .merk-category-shelf .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .merk-category-shelf .section-head h2{margin:0;font-size:clamp(20px,3vw,28px)}
 .merk-category-shelf .section-head a{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px;font-weight:700}
+
+/* Homepage orbit only: equally spaced clockwise motion, upright products. */
+.hero .hero-art .merk-orbit-wheel{position:absolute;inset:0;z-index:3;animation:merk-orbit-spin 24s linear infinite;pointer-events:none}
+.hero .hero-art .merk-orbit-slot{position:absolute;width:29%;height:29%;transform:translate(-50%,-50%);display:grid;place-items:center}
+.hero .hero-art .merk-orbit-car{left:50%;top:13%;width:38%}
+.hero .hero-art .merk-orbit-gamepad{left:85.19%;top:38.57%}
+.hero .hero-art .merk-orbit-shoes{left:71.75%;top:79.93%}
+.hero .hero-art .merk-orbit-washer{left:28.25%;top:79.93%}
+.hero .hero-art .merk-orbit-phones{left:14.81%;top:38.57%}
+.hero .hero-art .merk-orbit-upright{width:100%;height:100%;display:grid;place-items:center;animation:merk-orbit-counter 24s linear infinite}
+.hero .hero-art .merk-orbit-upright img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;filter:drop-shadow(0 5px 7px #0005)}
+@keyframes merk-orbit-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes merk-orbit-counter{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}
+@media(prefers-reduced-motion:reduce){.hero .hero-art .merk-orbit-wheel,.hero .hero-art .merk-orbit-upright{animation:none}}
