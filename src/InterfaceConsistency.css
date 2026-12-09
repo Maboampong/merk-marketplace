@@ -1,0 +1,21 @@
+/* Shared form and control styling; icon-only controls retain their shape. */
+:root{--merk-control-radius:12px;--merk-control-border:#dce2e6;--merk-focus:#e3a13a}
+#root button:not(.heart):not(.close):not(.mobile-menu):not([aria-label]){border-radius:var(--merk-control-radius);font-family:inherit}
+#root button:not([class]){background:#fff;color:#17242e;border:1px solid var(--merk-control-border);padding:10px 14px;min-height:42px;cursor:pointer}
+#root :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,select){font-family:inherit;max-width:100%;min-width:0;border-radius:var(--merk-control-radius)}
+#root :is(form,.account-panel,.modal) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,select){box-sizing:border-box;border:1px solid var(--merk-control-border);padding:12px;min-height:44px;background:#fff;color:#17242e;width:100%}
+#root textarea{resize:vertical;line-height:1.6;min-height:110px}
+#root :is(button,input,textarea,select,a):focus-visible{outline:2px solid var(--merk-focus);outline-offset:2px}
+#root button:disabled{cursor:not-allowed;opacity:.65}
+#root .merk-form-page{max-width:1050px;min-height:75vh;padding-top:24px;padding-bottom:48px}
+#root .merk-form-page :is(.merk-page-form,.merk-edit-form){width:100%;max-width:none;box-sizing:border-box;background:white;border:1px solid var(--merk-control-border);border-radius:18px;padding:clamp(16px,4vw,36px);margin:16px 0;overflow:visible}
+#root .merk-form-page label:not(.photo-add){display:block;font-weight:600;margin:16px 0 8px;line-height:1.5}
+#root .merk-form-page label :is(input:not([type=checkbox]),textarea,select){display:block;margin-top:7px}
+#root .merk-form-page fieldset{min-width:0;border:0;padding:0;margin:0}
+#root .merk-form-page .merk-edit-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+#root .merk-form-page .merk-edit-photos img{width:100%;height:120px;object-fit:cover;border-radius:12px}
+#root .account-tabs{display:flex;flex-wrap:wrap;gap:8px}
+#root .account-panel,#root .merk-detail section{overflow-wrap:anywhere}
+@media(max-width:650px){#root .merk-form-page{width:calc(100% - 24px);padding-top:12px}#root .merk-form-page :is(input,textarea,select){font-size:16px}#root .merk-form-page .two{grid-template-columns:1fr}#root .merk-form-page .merk-edit-photos{grid-template-columns:repeat(2,minmax(0,1fr))}#root .merk-form-page button.sell{width:100%;margin-bottom:8px}#root .modal{max-width:100%;box-sizing:border-box}}
+#root .detail-description{border:1px solid var(--merk-control-border);border-radius:18px;padding:clamp(16px,3vw,28px);overflow-wrap:anywhere;line-height:1.7}
+#root .detail-description p{white-space:pre-wrap}
