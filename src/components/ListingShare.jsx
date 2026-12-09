@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 export default function ListingShare({item,image,onClose}){
  const dialog=useRef(null),[file,setFile]=useState(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(Boolean(image));
- const url=`https://www.merkmarketplace.com/?listing=${encodeURIComponent(item.id)}`;
+ const url=`https://www.merkmarketplace.com/share/${encodeURIComponent(item.id)}`;
  const caption=`${item.title} – GH₵ ${Number(item.price).toLocaleString('en-GH')}\n${[item.city,item.region].filter(Boolean).join(', ')}\n${url}`;
  useEffect(()=>{const node=dialog.current;node.showModal();node.scrollTop=0;return()=>{if(node.open)node.close();};},[]);
  useEffect(()=>{if(!image)return;const controller=new AbortController();fetch(image,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error();return r.blob()}).then(blob=>{if(!['image/jpeg','image/png','image/webp'].includes(blob.type))throw Error();setFile(new File([blob],`merk-listing.${({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[blob.type]}`,{type:blob.type}));}).catch(e=>{if(e.name!=='AbortError')setNotice('Photo download unavailable. You can still share the link.');}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});return()=>controller.abort();},[image]);
