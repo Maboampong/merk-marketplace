@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/share/:listing",
+      "destination": "/api/listing-page?listing=:listing&social=1"
+    },
+    {
       "source": "/",
       "has": [
         {
