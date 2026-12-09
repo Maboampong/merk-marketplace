@@ -45,8 +45,8 @@ export default function ResetPassword() {
     <h2 id="reset-title">Reset your password</h2>
     {done ? <div className="auth-info" role="status">Your password has been changed. Return to MERK and sign in with your new password.</div> : ready ? <form onSubmit={save}>
       <p>Choose a new password for your MERK account.</p>
-      <label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e => setPassword(e.target.value)}/></label>
-      <label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} required value={confirm} onChange={e => setConfirm(e.target.value)}/></label>
+      <label>New password:<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e => setPassword(e.target.value)}/></label>
+      <label>Confirm new password:<input type="password" autoComplete="new-password" minLength={8} required value={confirm} onChange={e => setConfirm(e.target.value)}/></label>
       {error && <div className="auth-error" role="alert">{error}</div>}
       <button className="sell submit" disabled={busy}>{busy ? 'Saving…' : 'Save new password'}</button>
     </form> : <p role="status">{supabase ? 'Waiting for a valid recovery link. If the form does not appear, return to MERK and request a fresh password reset email.' : 'MERK is not connected to Supabase.'}</p>}
