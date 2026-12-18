@@ -40,75 +40,72 @@ const conditionLabels = {
   refurbished: 'Refurbished', for_rent: 'For rent', service: 'Service'
 };
 
+function normalizeGhanaPhone(value) {
+  const phone=String(value??'').trim().replace(/[\s()-]/g,'');
+  if (/^0[2-5]\d{8}$/.test(phone)) return '+233'+phone.slice(1);
+  if (/^(?:\+233|233)[2-5]\d{8}$/.test(phone)) return '+'+phone.replace(/^\+/, '');
+  throw new Error('Enter a valid Ghanaian phone number, for example 024 123 4567.');
+}
+
 function AuthModal({ onClose, onNotice }) {
-  const [mode,setMode]=useState('login'), [method,setMethod]=useState('email');
+  const [mode,setMode]=useState('login');
   const [name,setName]=useState(''), [identity,setIdentity]=useState('');
-  const [otp,setOtp]=useState('');
   const formRef=React.useRef(null);
   const [showPassword,setShowPassword]=useState(false);
-  const [pendingPhone,setPendingPhone]=useState(false), [busy,setBusy]=useState(false);
+  const [busy,setBusy]=useState(false);
   const [error,setError]=useState(''), [info,setInfo]=useState('');
   const [emailRequest,setEmailRequest]=useState('');
   async function handleSubmit(e) {
-    e.preventDefault(); if(busy)return; const fields=new FormData(e.currentTarget); const identity=String(fields.get('username')??(pendingPhone?formRef.current?.dataset.phone:'')??''); const password=String(fields.get('password')??''); setBusy(true); setError(''); setInfo(''); setEmailRequest('');
+    e.preventDefault(); if(busy)return; const fields=new FormData(e.currentTarget); const identity=String(fields.get('username')??''); const password=String(fields.get('password')??''); setBusy(true); setError(''); setInfo(''); setEmailRequest('');
     try {
       if (!supabase) throw new Error('MERK is not connected to Supabase. Please check the website configuration.');
-      if (pendingPhone) {
-        const {error:e2}=await supabase.auth.verifyOtp({phone:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),token:otp.trim(),type:'sms'});
-        if(e2) throw e2;
-        setInfo('Your phone number has been verified. You can now sign in.');
-        setPendingPhone(false); setMode('login'); return;
-      }
       if(mode==='register') {
         if(fields.get('adult_confirmation')!=='on') throw new Error('You must be 18 or older to register on MERK.');
-        if(method==='email') {
-          const {data,error:e2}=await supabase.auth.signUp({email:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password,options:{data:{display_name:name.trim(),adult_self_declared:true},emailRedirectTo:window.location.origin}});
-          if(e2) throw e2;
-          if(data.session){onNotice('Your account is ready.');onClose();return;} setEmailRequest('verification'); setInfo('Check your email for the verification link to activate your MERK account.');
-        } else {
-          const {error:e2}=await supabase.auth.signUp({phone:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password,options:{data:{display_name:name.trim(),adult_self_declared:true}}});
-          if(e2) throw e2;
-          setIdentity(identity); setPendingPhone(true); setInfo('Enter the SMS verification code sent to your phone.');
-        }
+        const phone=normalizeGhanaPhone(fields.get('contact_phone'));
+        if(!name.trim()) throw new Error('Enter your full name.');
+        const {data,error:e2}=await supabase.auth.signUp({email:identity.trim().toLowerCase(),password,options:{data:{display_name:name.trim(),adult_self_declared:true,contact_phone:phone},emailRedirectTo:window.location.origin}});
+        if(e2) throw e2;
+        if(data.session){onNotice('Your account is ready.');onClose();return;}
+        setEmailRequest('verification'); setInfo('Check your email for the verification link to activate your MERK account.');
       } else {
-        const credentials=method==='email'?{email:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password}:{phone:(method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),password};
+        const credentials={email:identity.trim().toLowerCase(),password};
         const {error:e2}=await supabase.auth.signInWithPassword(credentials);
         if(e2) throw e2;
         onNotice('You are signed in to MERK.');
         if(window.PasswordCredential && navigator.credentials?.store){try{const credential=new window.PasswordCredential({id:identity.trim(),password}); await navigator.credentials.store(credential);}catch{ /* Browser may not support credential saving. */ }}
         onClose();
       }
-    } catch(err) { setError(err.code==='invalid_credentials'?'Email or phone and password do not match. Check the account details or reset your password.':err.status===429?'Email or request limit reached. Wait before retrying. The administrator may need to configure SMTP.':err.message||'Something went wrong. Please try again.'); }
+    } catch(err) { setError(err.code==='invalid_credentials'?'Email and password do not match. Check the account details or reset your password.':err.status===429?'Email or request limit reached. Wait before retrying. The administrator may need to configure SMTP.':err.message||'Something went wrong. Please try again.'); }
     finally { setBusy(false); }
   }
   async function resetPassword() {
-    if(method!=='email') {setError('Phone password recovery is not configured yet.');return;}
     const identity=String(new FormData(formRef.current).get('username')||'');
     if(!identity.trim()) {setError('Enter your email address first.');return;}
     if(busy)return;
     if(!formRef.current?.elements.username?.checkValidity()){setError('Enter a valid email address.');return;}
     setBusy(true);setError('');setInfo('');setEmailRequest('');
-    try {const {error:e}=await supabase.auth.resetPasswordForEmail((method==='email'?identity.trim().toLowerCase():identity.trim().replace(/[\s()-]/g,'').replace(/^0/,'+233')),{redirectTo:`${window.location.origin}/reset-password`});if(e)throw e;setEmailRequest('reset');setInfo('If an account exists, password reset instructions will be sent to your email.');}
+    try {const {error:e}=await supabase.auth.resetPasswordForEmail(identity.trim().toLowerCase(),{redirectTo:`${window.location.origin}/reset-password`});if(e)throw e;setEmailRequest('reset');setInfo('If an account exists, password reset instructions will be sent to your email.');}
     catch(e){setError(e.status===429?'Too many requests. Please wait before requesting another email.':'Could not request a reset email. Please try again later.');}
     finally{setBusy(false);}
   }
-  return <div className="overlay" onClick={onClose}><form className="modal auth-modal" id="merk-auth-form" ref={formRef} data-phone={pendingPhone?identity:undefined} autoComplete="on" method="post" onClick={e=>e.stopPropagation()} onSubmit={handleSubmit}>
+  return <div className="overlay" onClick={onClose}><form className="modal auth-modal" id="merk-auth-form" ref={formRef} autoComplete="on" method="post" onClick={e=>e.stopPropagation()} onSubmit={handleSubmit}>
     <button type="button" className="close" disabled={busy} onClick={onClose}><X/></button>
-    <div className="eyebrow dark">YOUR MERK ACCOUNT</div><h2>{pendingPhone?'Verify your phone':mode==='register'?'Join MERK':'Welcome back'}</h2>
-    <p className="muted">Create an account or sign in to Ghana’s marketplace.</p>
-    {!pendingPhone&&<>
+    <div className="eyebrow dark">YOUR MERK ACCOUNT</div><h2>{mode==='register'?'Join MERK':'Welcome back'}</h2>
+    <p className="muted">Create an account or sign in to Ghana’s marketplace. Account verification is by email, not SMS.</p>
+    <>
       <div className="auth-tabs"><button disabled={busy} type="button" className={mode==='register'?'active':''} onClick={()=>{setMode('register');setError('');setInfo('');setEmailRequest('');}}>Create account</button><button disabled={busy} type="button" className={mode==='login'?'active':''} onClick={()=>{setMode('login');setError('');setInfo('');setEmailRequest('');}}>Sign in</button></div>
-      <div className="auth-method"><button disabled={busy} type="button" className={method==='email'?'active':''} onClick={()=>{setMethod('email');setIdentity('');setError('');setInfo('');setEmailRequest('');}}>Email</button><button disabled={busy} type="button" className={method==='phone'?'active':''} onClick={()=>{setMethod('phone');setIdentity('');setError('');setInfo('');setEmailRequest('');}}>Phone</button></div>
+
       {mode==='register'&&<label>Your name:<input value={name} onChange={e=>setName(e.target.value)} required placeholder="Your full name"/></label>}
-      <label>{method==='email'?'Email address:':'Phone number:'}<input id="merk-username" name="username" key={method} defaultValue={identity} onChange={e=>setIdentity(e.target.value)} required autoComplete="username" type={method==='email'?'email':'tel'} placeholder={method==='email'?'you@example.com':'+233XXXXXXXXX'}/></label>
-      <label>Password:<input id="merk-password" name="password" key={mode+method} required type={showPassword?"text":"password"} minLength={mode==='register'?8:undefined} autoComplete={mode==='register'?'new-password':'current-password'} placeholder={mode==='register'?"At least 8 characters":"Enter your password"}/><button type="button" className="auth-reset" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide password":"Show password"}</button></label>
-    </>}
-    {!pendingPhone&&mode==='register'&&<label><input type="checkbox" name="adult_confirmation" required/> I am at least 18 years old and accept the <a href="/legal/terms.html" target="_blank" rel="noopener noreferrer">Terms of Use</a>.</label>}
-    {pendingPhone&&<label>SMS verification code:<input value={otp} onChange={e=>setOtp(e.target.value)} required inputMode="numeric" placeholder="Enter the code sent to your phone"/></label>}
+      {mode==='register'&&<label>Phone number:<input name="contact_phone" type="tel" autoComplete="tel" required placeholder="024 123 4567"/><small>Used as contact information, not SMS verification.</small></label>}
+      <label>Email address:<input id="merk-username" name="username" defaultValue={identity} onChange={e=>setIdentity(e.target.value)} required autoComplete="username" type="email" placeholder="you@example.com"/></label>
+      <label>Password:<input id="merk-password" name="password" key={mode} required type={showPassword?"text":"password"} minLength={mode==='register'?8:undefined} autoComplete={mode==='register'?'new-password':'current-password'} placeholder={mode==='register'?"At least 8 characters":"Enter your password"}/><button type="button" className="auth-reset" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide password":"Show password"}</button></label>
+    </>
+    {mode==='register'&&<label><input type="checkbox" name="adult_confirmation" required/> I am at least 18 years old and accept the <a href="/legal/terms.html" target="_blank" rel="noopener noreferrer">Terms of Use</a>.</label>}
+
     {error&&<div className="auth-error" role="alert">{error}</div>}{info&&<div className="auth-info" role="status">{info}{emailRequest&&<div className="auth-mail-help"><strong>Can't find the email?</strong><p>Wait a few minutes, then check Spam or Junk and other inbox tabs. In Gmail, select Not spam if you recognise the email you requested. Check that the sender and link are legitimate before opening. Never share your verification or reset link.</p><a href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Open Gmail</a></div>}</div>}
-    <button className="sell submit" type="submit" disabled={busy}>{busy?'Please wait…':pendingPhone?'Verify phone':mode==='register'?'Create my account':'Sign in'}</button>
-    {!pendingPhone&&mode==='login'&&method==='email'&&<button type="button" className="auth-reset" onClick={resetPassword} disabled={busy}>Forgot your password?</button>}
-    {method==='email'&&!pendingPhone&&!emailRequest&&<p className="auth-mail-hint">Verification and password reset emails may arrive in Spam or Junk. Please check there if you cannot find them in your inbox.</p>}
+    <button className="sell submit" type="submit" disabled={busy}>{busy?'Please wait…':mode==='register'?'Create my account':'Sign in'}</button>
+    {mode==='login'&&<button type="button" className="auth-reset" onClick={resetPassword} disabled={busy}>Forgot your password?</button>}
+    {!emailRequest&&<p className="auth-mail-hint">Verification and password reset emails may arrive in Spam or Junk. Please check there if you cannot find them in your inbox.</p>}
     <small className="auth-note">Your browser may offer to save your sign-in details. MERK never stores your password in cookies.</small>
   </form></div>;
 }
