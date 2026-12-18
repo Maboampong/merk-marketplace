@@ -16,13 +16,13 @@ export default async function handler(req,res){
  if(Object.hasOwn(req.query,'listing')){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))status=404;else{
  const key=process.env.VITE_SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
  if(!key||!process.env.VITE_SUPABASE_URL)throw Error('Database configuration missing');
- const url=new URL('/rest/v1/listings',process.env.VITE_SUPABASE_URL);url.searchParams.set('select','id,title,description,price,city,region,condition,listing_images(storage_path,sort_order)');url.searchParams.set('id','eq.'+id);url.searchParams.set('status','eq.active');
+ const url=new URL('/rest/v1/listings',process.env.VITE_SUPABASE_URL);url.searchParams.set('select','id,title,description,price,currency,city,region,condition,listing_images(storage_path,sort_order)');url.searchParams.set('id','eq.'+id);url.searchParams.set('status','eq.active');
  const r=await fetch(url,{headers:{apikey:key},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Database unavailable');row=(await r.json())[0];if(!row)status=404;
  }}
  const social=req.query.social==='1';
  const canonical=row?base+'/?listing='+encodeURIComponent(row.id):base+'/';
  const title=row?`${row.title} in ${row.city||row.region||'Ghana'} | MERK`:status===404?'Listing unavailable | MERK':'MERK Marketplace Ghana | Buy & Sell Online for Free';
- const desc=row?String(row.description||row.title).replace(/\s+/g,' ').slice(0,155):'Buy and sell across Ghana on MERK Marketplace.';
+ const desc=row?[row.title, row.city||row.region, row.condition?.replaceAll('_',' '), `GH₵ ${row.price}`, row.description].filter(Boolean).join(' · ').replace(/\s+/g,' ').slice(0,155):'Buy and sell across Ghana on MERK Marketplace.';
  html=html.replace(/<title>[^]*?<\/title>/i,()=>`<title>${esc(title)}</title>`).replace(/<link rel="canonical"[^>]*>/i,()=>`<link rel="canonical" href="${esc(canonical)}"/>`).replace(/<meta name="robots"[^>]*>/i,()=>`<meta name="robots" content="${row?'index, follow':'noindex, follow'}"/>`);
  for(const [attr,name,value] of [['name','description',desc],['property','og:title',title],['property','og:description',desc],['property','og:url',row&&social?base+'/share/'+encodeURIComponent(row.id):canonical],['name','twitter:title',title],['name','twitter:description',desc]])html=html.replace(new RegExp(`<meta ${attr}="${name}"[^>]*>`,'i'),()=>`<meta ${attr}="${name}" content="${esc(value)}"/>`);
  // Remove homepage image metadata (including its incorrect fixed dimensions).
@@ -34,6 +34,12 @@ export default async function handler(req,res){
    const socialTitle=`${row.title} – GH₵ ${Number(row.price).toLocaleString('en-GH')}`;
    const socialDesc=[row.city,row.region,row.condition?.replaceAll('_',' '),`${row.listing_images?.length||0} photos`,'View listing on MERK Marketplace'].filter(Boolean).join(' · ');
    for(const [attr,name,value] of [['property','og:title',socialTitle],['property','og:description',socialDesc],['name','twitter:title',socialTitle],['name','twitter:description',socialDesc],['name','twitter:card',photo?'summary_large_image':'summary']])html=html.replace(new RegExp(`<meta ${attr}="${name}"[^>]*>`,'i'),()=>`<meta ${attr}="${name}" content="${esc(value)}"/>`);
+   if(!social && photo && Number.isFinite(Number(row.price)) && Number(row.price)>0 && row.price!=null){
+    const product={"@context":"https://schema.org","@type":"Product",name:row.title,description:row.description||row.title,image:[photo],url:canonical,offers:{"@type":"Offer",url:canonical,price:Number(row.price),priceCurrency:row.currency||'GHS',availability:"https://schema.org/InStock"}};
+    const condition={brand_new:'NewCondition',like_new:'UsedCondition',used:'UsedCondition',refurbished:'RefurbishedCondition'}[row.condition];
+    if(condition)product.offers.itemCondition='https://schema.org/'+condition;
+    html=html.replace('</head>',()=>`<script type="application/ld+json">${JSON.stringify(product).replace(/</g,'\\u003c')}</script></head>`);
+   }
    if(photo)html=html.replace('</head>',()=>`<meta property="og:image" content="${esc(photo)}"/><meta property="og:image:secure_url" content="${esc(photo)}"/><meta property="og:image:alt" content="${esc(row.title)}"/><meta name="twitter:image" content="${esc(photo)}"/></head>`);
   }
  }

@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/browse",
+      "destination": "/api/browse"
+    },
+    {
+      "source": "/browse/:kind/:value",
+      "destination": "/api/browse?kind=:kind&value=:value"
+    },
+    {
       "source": "/share/:listing",
       "destination": "/api/listing-page?listing=:listing&social=1"
     },
