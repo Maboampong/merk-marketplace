@@ -8,10 +8,9 @@ export function useInstalledApp(){
  useEffect(()=>{document.documentElement.classList.toggle('merk-installed',installed);return()=>document.documentElement.classList.remove('merk-installed');},[installed]);return installed;
 }
 export function InstallApp({visible=true}){
- const [prompt,setPrompt]=useState(null),[help,setHelp]=useState(false),[done,setDone]=useState(false);
- useEffect(()=>{const capture=e=>{e.preventDefault();setPrompt(e);};const installed=()=>{setDone(true);setPrompt(null);};window.addEventListener('beforeinstallprompt',capture);window.addEventListener('appinstalled',installed);return()=>{window.removeEventListener('beforeinstallprompt',capture);window.removeEventListener('appinstalled',installed);};},[]);
- if(done||!visible)return null;
- return <div className="merk-install wrap"><button type="button" onClick={async()=>{if(!prompt){setHelp(!help);return;}try{await prompt.prompt();const result=await prompt.userChoice;if(result.outcome==='accepted')setDone(true);}catch{setHelp(true);}finally{setPrompt(null);}}}><Download size={18}/> Install MERK app</button>{help&&<p>Android: open Chrome or Samsung Internet, open the browser menu and choose Install app or Add to Home screen. iPhone: open Safari, tap Share, then Add to Home Screen.</p>}</div>;
+ const [dismissed,setDismissed]=useState(()=>{try{return sessionStorage.getItem('merk-download-dismissed')==='1';}catch{return false;}});
+ if(dismissed||!visible)return null;
+ return <div className="merk-install wrap"><a className="merk-download-link" href="/download"><Download size={18}/> Download MERK app</a><button type="button" className="merk-download-dismiss" aria-label="Dismiss app invitation" onClick={()=>{setDismissed(true);try{sessionStorage.setItem('merk-download-dismissed','1');}catch{}}}>×</button></div>;
 }
 export function AppNavigation({active,onHome,onSaved,onSell,onMessages,onProfile}){
  const tabs=[['home','Home',House,onHome],['saved','Saved',Heart,onSaved],['sell','Sell',Plus,onSell],['messages','Chats',MessageCircle,onMessages],['profile','My MERK',UserRound,onProfile]];
