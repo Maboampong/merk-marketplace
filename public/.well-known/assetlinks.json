@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.merkmarketplace.ghana",
+        "sha256_cert_fingerprints": ["3A:27:74:E6:4A:89:70:4A:2D:79:AE:01:03:0F:D5:F3:D5:9C:16:25:F9:6D:00:48:94:F3:C0:DB:55:21:B2:81"]
+      }
+    }]
