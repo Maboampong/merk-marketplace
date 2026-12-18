@@ -8,9 +8,8 @@ export function useInstalledApp(){
  useEffect(()=>{document.documentElement.classList.toggle('merk-installed',installed);return()=>document.documentElement.classList.remove('merk-installed');},[installed]);return installed;
 }
 export function InstallApp({visible=true}){
- const [dismissed,setDismissed]=useState(()=>{try{return sessionStorage.getItem('merk-download-dismissed')==='1';}catch{return false;}});
- if(dismissed||!visible)return null;
- return <div className="merk-install wrap"><a className="merk-download-link" href="/download"><Download size={18}/> Download MERK app</a><button type="button" className="merk-download-dismiss" aria-label="Dismiss app invitation" onClick={()=>{setDismissed(true);try{sessionStorage.setItem('merk-download-dismissed','1');}catch{}}}>×</button></div>;
+ if(!visible)return null;
+ return <div className="merk-install wrap"><a className="merk-download-link" href="/download"><Download size={18}/> Download MERK app</a></div>;
 }
 export function AppNavigation({active,onHome,onSaved,onSell,onMessages,onProfile}){
  const tabs=[['home','Home',House,onHome],['saved','Saved',Heart,onSaved],['sell','Sell',Plus,onSell],['messages','Chats',MessageCircle,onMessages],['profile','My MERK',UserRound,onProfile]];

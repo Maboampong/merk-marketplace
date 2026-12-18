@@ -5,3 +5,8 @@
 @media(max-width:760px){.merk-installed .hero-inner{width:100%;max-width:100%;box-sizing:border-box}.merk-installed .hero h1{letter-spacing:-.03em}.merk-installed .category-art{max-width:100%}.merk-installed .section-head h2{font-size:22px}.merk-installed .merk-history{display:none}.merk-installed .merk-app-nav{padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}}
 
 .merk-install{display:flex;align-items:center;gap:8px}.merk-download-link{display:inline-flex;align-items:center;gap:8px;border:1px solid #d99a27;border-radius:12px;background:#101820;color:white;padding:10px 16px;font-weight:700;text-decoration:none}.merk-install .merk-download-dismiss{background:transparent;color:inherit;border:0;padding:8px 12px;font-size:22px}.merk-download-link:focus-visible{outline:3px solid #d99a27;outline-offset:3px}
+
+/* Permanent download link on browser homepage, independent of dismissal. */
+.merk-install.wrap{display:flex;justify-content:flex-start;align-items:center;padding-block:10px;box-sizing:border-box}
+.merk-install .merk-download-link{background:#f3aa36;color:#101820;border:1px solid #f3aa36;min-height:42px;box-sizing:border-box}
+@media(max-width:760px){.merk-install.wrap{padding-block:8px}.merk-install .merk-download-link{font-size:14px}}
