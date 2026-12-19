@@ -68,3 +68,4 @@ Target domain: `https://merkshop.com.gh` (not verified or connected by this sour
 
 ## Phase 2 backend and mobile architecture
 See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for Supabase setup, the protected one-time owner bootstrap process, domain deployment, and Capacitor Android/iOS architecture. The database migration is in `supabase/migrations/001_initial_schema.sql` and the one-time Edge Function is in `supabase/functions/bootstrap-owner/`.
+Cloudflare deployment configuration updated.
