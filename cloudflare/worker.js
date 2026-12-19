@@ -20,7 +20,7 @@ export default {async fetch(request,env){
  else if(/^\/share\/[^/]+$/.test(p))r=await invoke(listing,{listing:p.split('/')[2],social:'1'},request,env);
  else if(p==='/'&&!u.searchParams.has('listing')&&q.page==='explore')r=await invoke(legacy,q,request,env);
  else if(p==='/'&&['listing','page','panel'].some(k=>u.searchParams.has(k)))r=await invoke(listing,q,request,env);
- else if(['/download','/reset-password','/auth/callback'].includes(p)){
+ else if(['/','/download','/reset-password','/auth/callback'].includes(p)){
   const target=p==='/download'?'/download.html':'/index.html';
   r=await env.ASSETS.fetch(new Request(new URL(target,u),request));
   // Assets may canonicalize HTML paths; follow internal redirect once.
