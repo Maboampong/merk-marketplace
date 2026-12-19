@@ -1,6 +1,6 @@
 const base='https://www.merkmarketplace.com';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export default async function handler(req,res){
+export default async function handler(req,res,env=process.env){
  res.setHeader('Cache-Control','no-store');
  const id=typeof req.query.listing==='string'?req.query.listing:'';
  // Defensive fallback if the legacy rewrite is bypassed. Preserve listing routes.
@@ -9,14 +9,14 @@ export default async function handler(req,res){
   return res.status(308).end();
  }
  const host=String(req.headers.host||'');
- const origin=host==='www.merkmarketplace.com'||host==='merkmarketplace.com'?`https://${host}`:process.env.VERCEL_URL?`https://${process.env.VERCEL_URL}`:base;
+ const origin=host==='www.merkmarketplace.com'||host==='merkmarketplace.com'?`https://${host}`:env.VERCEL_URL?`https://${env.VERCEL_URL}`:base;
  try{
- const template=await fetch(origin+'/index.html',{signal:AbortSignal.timeout(8000)});if(!template.ok)throw Error('HTML unavailable');let html=await template.text();
+ const template=await (req.getTemplate ? req.getTemplate() : fetch(origin+'/index.html',{signal:AbortSignal.timeout(8000)}));if(!template.ok)throw Error('HTML unavailable');let html=await template.text();
  let status=200, row=null;
  if(Object.hasOwn(req.query,'listing')){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))status=404;else{
- const key=process.env.VITE_SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
- if(!key||!process.env.VITE_SUPABASE_URL)throw Error('Database configuration missing');
- const url=new URL('/rest/v1/listings',process.env.VITE_SUPABASE_URL);url.searchParams.set('select','id,title,description,price,currency,city,region,condition,listing_images(storage_path,sort_order)');url.searchParams.set('id','eq.'+id);url.searchParams.set('status','eq.active');
+ const key=env.VITE_SUPABASE_ANON_KEY||env.VITE_SUPABASE_PUBLISHABLE_KEY;
+ if(!key||!env.VITE_SUPABASE_URL)throw Error('Database configuration missing');
+ const url=new URL('/rest/v1/listings',env.VITE_SUPABASE_URL);url.searchParams.set('select','id,title,description,price,currency,city,region,condition,listing_images(storage_path,sort_order)');url.searchParams.set('id','eq.'+id);url.searchParams.set('status','eq.active');
  const r=await fetch(url,{headers:{apikey:key},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Database unavailable');row=(await r.json())[0];if(!row)status=404;
  }}
  const social=req.query.social==='1';
@@ -30,7 +30,7 @@ export default async function handler(req,res){
   html=html.replace(/<meta\s+property="og:image(?::[^" ]+)?"[^>]*>/gi,'').replace(/<meta\s+name="twitter:image"[^>]*>/gi,'');
   if(row){
    const primary=[...(row.listing_images||[])].sort((a,b)=>a.sort_order-b.sort_order)[0];
-   const photo=primary?.storage_path ? new URL('/storage/v1/object/public/listing-images/'+primary.storage_path.split('/').map(encodeURIComponent).join('/'),process.env.VITE_SUPABASE_URL).href : '';
+   const photo=primary?.storage_path ? new URL('/storage/v1/object/public/listing-images/'+primary.storage_path.split('/').map(encodeURIComponent).join('/'),env.VITE_SUPABASE_URL).href : '';
    const socialTitle=`${row.title} – GH₵ ${Number(row.price).toLocaleString('en-GH')}`;
    const socialDesc=[row.city,row.region,row.condition?.replaceAll('_',' '),`${row.listing_images?.length||0} photos`,'View listing on MERK Marketplace'].filter(Boolean).join(' · ');
    for(const [attr,name,value] of [['property','og:title',socialTitle],['property','og:description',socialDesc],['name','twitter:title',socialTitle],['name','twitter:description',socialDesc],['name','twitter:card',photo?'summary_large_image':'summary']])html=html.replace(new RegExp(`<meta ${attr}="${name}"[^>]*>`,'i'),()=>`<meta ${attr}="${name}" content="${esc(value)}"/>`);

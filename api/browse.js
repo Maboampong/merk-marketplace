@@ -2,13 +2,13 @@ const base='https://www.merkmarketplace.com';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const regions=['Ahafo','Ashanti','Bono','Bono East','Central','Eastern','Greater Accra','North East','Northern','Oti','Savannah','Upper East','Upper West','Volta','Western','Western North'];
 export const browsePath=(kind,value)=>'/browse/'+kind+'/'+encodeURIComponent(value);
-export default async function handler(req,res){
+export default async function handler(req,res,env=process.env){
  try{
  const kind=req.query.kind||'', value=req.query.value||'';
  if(kind && !['region','category'].includes(kind) || typeof value!=='string' || value.length>150 || (kind==='region'&&!regions.includes(value)))return res.status(404).send('Page not found');
- const key=process.env.VITE_SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+ const key=env.VITE_SUPABASE_ANON_KEY||env.VITE_SUPABASE_PUBLISHABLE_KEY;
  if(!key)throw Error('Missing key');
- const q=new URL('/rest/v1/listings',process.env.VITE_SUPABASE_URL);
+ const q=new URL('/rest/v1/listings',env.VITE_SUPABASE_URL);
  q.searchParams.set('select','id,title,price,city,region,categories!inner(name)');q.searchParams.set('status','eq.active');q.searchParams.set('order','id.asc');q.searchParams.set('limit','100');
  if(kind==='region')q.searchParams.set('region','eq.'+value);
  if(kind==='category')q.searchParams.set('categories.name','eq.'+value);
