@@ -168,7 +168,7 @@ function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloa
         const file=photos[i];
         const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
         const path=`${user.id}/${listing.id}/${crypto.randomUUID()}.${ext}`;
-        const {error:uploadError}=await supabase.storage.from('listing-images').upload(path,file,{contentType:file.type,upsert:false});
+        const {error:uploadError}=await supabase.storage.from('listing-images').upload(path,file,{contentType:file.type,cacheControl:"2592000",upsert:false});
         if(uploadError) throw uploadError; paths.push(path);
         uploaded.push({listing_id:listing.id,storage_path:path,alt_text:title,sort_order:i});
       }
