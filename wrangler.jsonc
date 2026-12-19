@@ -2,6 +2,6 @@
   "name": "merk-marketplace",
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/", "/browse*", "/share/*", "/sitemap.xml", "/download*", "/reset-password", "/auth/callback"], "html_handling": "none" },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/", "/browse*", "/merk-images/*", "/share/*", "/sitemap.xml", "/download*", "/reset-password", "/auth/callback"], "html_handling": "none" },
   "workers_dev": true
 }

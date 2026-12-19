@@ -43,3 +43,12 @@ export async function browseListings({ search = '', categoryId = null, region = 
   if (search.trim()) request = request.textSearch('title', search.trim(), { type: 'websearch', config: 'english' });
   return request;
 }
+
+// Opt in only after the Cloudflare image endpoint has been tested.
+export function listingPhotoUrl(path) {
+  const direct=supabase.storage.from('listing-images').getPublicUrl(path).data.publicUrl;
+  const origin=import.meta.env.VITE_MERK_IMAGE_ORIGIN;
+  if(!origin || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$/i.test(path))return direct;
+  try {const u=new URL(origin);if(u.protocol==='https:')return new URL('/merk-images/'+path,u).href;}catch{}
+  return direct;
+}

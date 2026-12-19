@@ -1,3 +1,4 @@
+import {listingImage} from './listing-image.js';
 import browse from '../api/browse.js';
 import listing from '../api/listing-page.js';
 import sitemap from '../api/sitemap.js';
@@ -9,9 +10,10 @@ async function invoke(handler,query,request,env){
  if(!headers.has('Cache-Control'))headers.set('Cache-Control','no-store');
  return new Response(request.method==='HEAD'?null:body,{status,headers});
 }
-export default {async fetch(request,env){
+export default {async fetch(request,env,ctx){
  const u=new URL(request.url), p=u.pathname, q=Object.fromEntries(u.searchParams);
  if(!['GET','HEAD'].includes(request.method))return new Response('Method not allowed',{status:405});
+ if(p.startsWith('/merk-images/'))return listingImage(request,env,ctx);
  let r;
  if(p==='/download.html')r=new Response(null,{status:308,headers:{Location:'/download'}});
  else if(p==='/sitemap.xml')r=await invoke(sitemap,q,request,env);

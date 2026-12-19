@@ -1,3 +1,4 @@
+import {listingPhotoUrl} from './lib/supabase.js';
 import {optimizeListingImage} from './lib/imageOptimize.js';
 import SeasonalDeals from './components/SeasonalDeals.jsx';
 import BuyerRequests from './components/BuyerRequests.jsx';
@@ -274,7 +275,7 @@ function App() {
     if(error) {logPublicError('listings',error);setLoadError(error.message);setLoading(false);return;}
     const items=(data||[]).map(item=>{
       const sorted=(item.listing_images||[]).sort((a,b)=>a.sort_order-b.sort_order);
-      const image=sorted[0]?.storage_path ? supabase.storage.from('listing-images').getPublicUrl(sorted[0].storage_path).data.publicUrl : null;
+      const image=sorted[0]?.storage_path ? listingPhotoUrl(sorted[0].storage_path) : null;
       return {...item,category:item.categories?.name||'Other',location:[item.area,item.city,item.region].filter(Boolean).join(', '),image};
     });
     setListings(items);setLoading(false);

@@ -1,9 +1,10 @@
+import {listingPhotoUrl} from '../lib/supabase.js';
 import ListingShare from '../components/ListingShare';
 import React,{useEffect,useState} from 'react';
 import {ArrowLeft,ChevronLeft,ChevronRight,Heart,MessageCircle,MapPin,Package,ShieldCheck,Share2,Flag,X} from 'lucide-react';
 import {supabase,publicSupabase,logPublicError} from '../lib/supabase';
 const fields='id,seller_id,title,description,price,condition,region,city,area,created_at,category_id,categories(name),listing_images(storage_path,sort_order)';
-const photos=p=>(p?.listing_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order).map(i=>supabase.storage.from('listing-images').getPublicUrl(i.storage_path).data.publicUrl);
+const photos=p=>(p?.listing_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order).map(i=>listingPhotoUrl(i.storage_path));
 const price=p=>'GH₵ '+Number(p.price).toLocaleString('en-GH');
 export default function ProductDetail({id,onBack,onOpen,onContact,onSave,onReport,saved,busy,userId,onSignIn,onInbox,onNotice,onClosed}){
  const [item,setItem]=useState(null),[others,setOthers]=useState([]),[error,setError]=useState(''),[relatedError,setRelatedError]=useState(''),[loading,setLoading]=useState(true),[relatedLoading,setRelatedLoading]=useState(true),[index,setIndex]=useState(0),[zoom,setZoom]=useState(false),[seller,setSeller]=useState(null),[retry,setRetry]=useState(0);
