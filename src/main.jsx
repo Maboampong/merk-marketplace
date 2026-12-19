@@ -1,3 +1,4 @@
+import {optimizeListingImage} from './lib/imageOptimize.js';
 import SeasonalDeals from './components/SeasonalDeals.jsx';
 import BuyerRequests from './components/BuyerRequests.jsx';
 import {useInstalledApp,InstallApp,AppNavigation} from './components/MobileApp.jsx';
@@ -165,7 +166,7 @@ function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloa
       const uploaded=[];
       for(let i=0;i<photos.length;i++) {
         setProgress(`Uploading photo ${i+1} of ${photos.length}…`);
-        const file=photos[i];
+        const file=await optimizeListingImage(photos[i]);
         const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
         const path=`${user.id}/${listing.id}/${crypto.randomUUID()}.${ext}`;
         const {error:uploadError}=await supabase.storage.from('listing-images').upload(path,file,{contentType:file.type,cacheControl:"2592000",upsert:false});
@@ -232,7 +233,7 @@ function App() {
 
   const [query,setQuery]=useState(resume.query||''),[category,setCategory]=useState(resume.category||'All categories'),[location,setLocation]=useState(resume.location||'All Ghana');
   const [expandedCats,setExpandedCats]=useState(false);
-  const [feedLimit,setFeedLimit]=useState(24);
+  const [feedLimit,setFeedLimit]=useState(16);
   const [menu,setMenu]=useState(false),[listings,setListings]=useState([]),[categories,setCategories]=useState([]);
   const [categoryError,setCategoryError]=useState('');
   const [notice,setNotice]=useState(''),[authOpen,setAuthState]=useState(()=>new URLSearchParams(window.location.search).get("panel")==="auth"),[listingOpen,setListingState]=useState(()=>new URLSearchParams(window.location.search).get("panel")==="sell");
@@ -347,7 +348,7 @@ function App() {
         {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice} <X size={15}/></div>}
         {loadError&&<div className="auth-error" role="alert">Marketplace is temporarily unavailable. <button onClick={loadListings}>Retry</button></div>}
         <div className="product-grid">{visible.slice(0,feedLimit).map(renderCard)}</div>
-        {visible.length>feedLimit&&<button type="button" className="category-expand merk-feed-more" onClick={()=>setFeedLimit(n=>n+24)}>Show more listings</button>}
+        {visible.length>feedLimit&&<button type="button" className="category-expand merk-feed-more" onClick={()=>setFeedLimit(n=>n+16)}>Show more listings</button>}
         {visible.length>=100&&feedLimit>=visible.length&&<button type="button" className="category-expand merk-feed-more" onClick={()=>openSearch('',category,location)}>Browse all listings</button>}
         {loading&&<div className="empty"><Package size={34}/><h3>Loading live listings…</h3><p>Connecting to the MERK marketplace.</p></div>}
         {!loading&&!loadError&&visible.length===0&&<div className="empty"><Package size={34}/><h3>{listings.length?"No matching listings":"No live listings yet"}</h3><p>{listings.length?"Try different search filters.":"Be one of the first sellers to publish on MERK."}</p><button className="sell" onClick={listings.length?()=>{setQuery('');setCategory('All categories');setLocation('All Ghana');}:openSell}>{listings.length?"Clear filters":"Start selling"}</button></div>}
