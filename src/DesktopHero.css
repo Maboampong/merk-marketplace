@@ -1,0 +1,24 @@
+/* Browser download strip joins the existing charcoal header and hero. */
+.merk-install-band{background:#101820;color:#fff}
+.merk-install-band .merk-install.wrap{padding-block:8px 4px}
+.merk-install-band .merk-download-link:hover{background:#ffc15d;border-color:#ffc15d}
+.merk-shopping-home .hero{background:#101820}
+@media(min-width:1001px) and (hover:hover) and (pointer:fine){
+ html:not(.merk-installed) .merk-shopping-home .hero:has(.hero-art){display:flex!important;align-items:center;justify-content:space-between;gap:clamp(24px,4vw,56px);padding:12px max(24px,calc((100% - 1160px)/2)) 20px!important;min-height:0!important}
+ html:not(.merk-installed) .merk-shopping-home .hero:has(.hero-art) .hero-inner{flex:1;min-width:0;width:auto!important;margin:0!important;padding:12px 0!important}
+ html:not(.merk-installed) .merk-shopping-home .hero:has(.hero-art) .hero-inner h1{text-align:left;font-size:clamp(32px,3.2vw,46px);letter-spacing:-.045em;line-height:1.12;margin:0 0 14px}
+ html:not(.merk-installed) .merk-shopping-home .hero:has(.hero-art) .hero-inner h1 br{display:initial}
+ html:not(.merk-installed) .merk-shopping-home .hero:has(.hero-art) .hero-inner h1 em{margin-left:0}
+ html:not(.merk-installed) .merk-shopping-home .hero:has(.hero-art) .hero-inner>p{display:block!important;margin:0 0 16px;max-width:580px;font-size:14px;line-height:1.5}
+ html:not(.merk-installed) .merk-shopping-home .hero:has(.hero-art) .hero-inner>.eyebrow{display:flex!important;margin-bottom:10px}
+ html:not(.merk-installed) .merk-shopping-home .hero .hero-art{display:block!important;position:relative;inset:auto;flex:0 0 clamp(245px,25vw,310px);width:clamp(245px,25vw,310px);height:auto;aspect-ratio:1;margin:0;opacity:1}
+ html:not(.merk-installed) .merk-shopping-home .hero .hero-art .hero-stamp{font-size:clamp(15px,1.55vw,20px);max-width:none}
+ html:not(.merk-installed) .merk-shopping-home .hero .hero-art .orb2{inset:29%;background:radial-gradient(circle,#283b49,#1b2933)}
+ html:not(.merk-installed) .merk-shopping-home .hero .merk-search-shortcuts{justify-content:flex-start}
+ html:not(.merk-installed) .merk-shopping-home .hero .searchbox>button[type=submit]{background:#f3aa36;color:#101820;padding-inline:18px}
+}
+.merk-installed .merk-shopping-home .hero-art{display:none!important}
+.toast span{display:inline-flex;align-items:center;gap:10px;max-width:100%;overflow-wrap:anywhere}
+.toast .merk-toast-dismiss{display:inline-grid;place-items:center;flex:none;border:0;background:transparent;color:inherit;padding:4px;min-height:28px;cursor:pointer}
+.toast{max-width:calc(100% - 24px);width:max-content}
+.toast .merk-toast-dismiss{pointer-events:auto}.merk-installed .toast{z-index:1002}

@@ -9,7 +9,7 @@ export function useInstalledApp(){
 }
 export function InstallApp({visible=true}){
  if(!visible)return null;
- return <div className="merk-install wrap"><a className="merk-download-link" href="/download"><Download size={18}/> Download MERK app</a></div>;
+ return <div className="merk-install-band"><div className="merk-install wrap"><a className="merk-download-link" href="/download"><Download size={18}/> Download MERK app</a></div></div>;
 }
 export function AppNavigation({active,onHome,onSaved,onSell,onMessages,onProfile}){
  const tabs=[['home','Home',House,onHome],['saved','Saved',Heart,onSaved],['sell','Sell',Plus,onSell],['messages','Chats',MessageCircle,onMessages],['profile','My MERK',UserRound,onProfile]];
