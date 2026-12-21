@@ -50,11 +50,11 @@
 @media(min-width:1001px){
  #root :is(.merk-account-page,.merk-clients,.merk-inbox,.merk-request-page) > .detail-back,
  #root .merk-account-page > .merk-account-back > .detail-back{
-  position:relative;left:calc(24px - (100vw - 100%)/2);margin-inline:0 auto;
+  position:relative;left:calc(7vw - (100vw - 100%)/2);margin-inline:0 auto;
  }
  /* Percentage offsets resolve against the containing block, not the button. */
- #root .merk-account-page > .detail-back,#root .merk-account-page > .merk-account-back > .detail-back{left:calc(24px - (100vw - 100%)/2)}
- #root .merk-request-page > .detail-back{left:calc(24px - (100vw - 100%)/2)}
+ #root .merk-account-page > .detail-back,#root .merk-account-page > .merk-account-back > .detail-back{left:calc(7vw - (100vw - 100%)/2)}
+ #root .merk-request-page > .detail-back{left:calc(7vw - (100vw - 100%)/2)}
 }
 /* Mobile-only explicit white input surface. A white SVG image is used rather
    than a CSS gradient alone, since some browser darkening engines recolour gradients. */
@@ -74,5 +74,39 @@
  #root .merk-install-band .merk-install.wrap .merk-download-link:active{
   background:transparent!important;border:0!important;box-shadow:none!important;color:#fff!important;
   padding:8px 0!important;min-height:44px;text-decoration:none;
+ }
+}
+
+/* Keep the mobile search control a light island, including in browser dark mode. */
+@media(max-width:1000px){
+ #root .merk-shopping-home .hero form.searchbox .merk-suggest{
+  color-scheme:only light!important;
+  background-color:#fff!important;
+  border-radius:12px;
+ }
+ #root .merk-shopping-home .hero form.searchbox .merk-suggest > input[role="combobox"]{
+  color:#111!important;
+  -webkit-text-fill-color:#111!important;
+  -webkit-text-stroke:0.35px #111!important;
+  text-shadow:0 0 0 #111!important;
+  caret-color:#111!important;
+  color-scheme:only light!important;
+ }
+ #root .merk-shopping-home .hero form.searchbox .merk-suggest > input[role="combobox"]::placeholder{
+  color:#303030!important;
+  -webkit-text-fill-color:#303030!important;
+  -webkit-text-stroke:0.35px #303030!important;
+  text-shadow:0 0 0 #303030!important;
+  opacity:1!important;
+ }
+ #root .merk-shopping-home .hero form.searchbox .merk-suggest > input[role="combobox"]:focus{
+  outline:2px solid #d99a27!important;outline-offset:2px;
+ }
+ @media(forced-colors:active){
+  #root .merk-shopping-home .hero form.searchbox .merk-suggest > input[role="combobox"],
+  #root .merk-shopping-home .hero form.searchbox .merk-suggest > input[role="combobox"]::placeholder{
+   -webkit-text-fill-color:CanvasText!important;-webkit-text-stroke:0!important;text-shadow:none!important;color:CanvasText!important;
+  }
+  #root .merk-shopping-home .hero form.searchbox .merk-suggest > input[role="combobox"]{background-image:none!important;background-color:Canvas!important;caret-color:CanvasText!important;border-color:CanvasText!important;}
  }
 }
