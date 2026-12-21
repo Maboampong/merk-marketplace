@@ -40,3 +40,7 @@
 
 /* Keep account navigation visible below the sticky mobile header. */
 @media(max-width:760px){#root .merk-account-page,#root .merk-clients,#root .merk-request-page,#root .merk-inbox{scroll-margin-top:80px}#root .merk-shopping-home .hero .searchbox .merk-suggest{color-scheme:only light}}
+
+/* Keep account back controls at the upper left. */
+#root .merk-account-back{justify-content:flex-start}
+#root :is(.merk-account-page,.merk-clients,.merk-inbox) > .detail-back,#root .merk-account-back > .detail-back{display:inline-flex;align-self:flex-start;justify-self:start;margin-inline:0 auto;width:max-content;max-width:100%;float:none;position:relative;inset:auto}
