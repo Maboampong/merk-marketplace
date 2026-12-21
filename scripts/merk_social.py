@@ -1,6 +1,8 @@
 """One product per day; public MERK pages only; no database credentials."""
 import os, json, urllib.request, re, datetime as dt, html, base64, subprocess, tempfile, shutil
 from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.error import HTTPError
 from html.parser import HTMLParser
 BASE='https://www.merkmarketplace.com'
 WA='https://whatsapp.com/channel/0029VbA4ZOT0lwglJy0MKt0P'
@@ -51,13 +53,31 @@ def main():
     if not ids: raise RuntimeError('No public listings found')
     # Rotate daily, avoiding recently visible posts where possible.
     ids=ids[today.toordinal()%len(ids):]+ids[:today.toordinal()%len(ids)]
-    chosen=next((i for i in ids if not any(i in t for texts in seen.values() for t in texts)),None)
-    if not chosen: print('No fresh listing in recent history'); return
+    chosen=None
+    for candidate in [i for i in ids if not any(i in t for texts in seen.values() for t in texts)][:5]:
+        try:
+            m=Meta(request(BASE+'/share/'+candidate).decode()).m
+        except HTTPError as e:
+            if e.code==404: print('Skipping unavailable listing',candidate); continue
+            raise
+        title=m.get('og:title',''); photo=m.get('og:image',''); u=urlsplit(photo)
+        uuid=r'[0-9a-f-]{36}'
+        path=re.fullmatch(r'/storage/v1/object/public/listing-images/('+uuid+r'/'+re.escape(candidate)+r'/'+uuid+r'\.(?:jpg|jpeg|png|webp))',u.path,re.I)
+        cached=re.fullmatch(r'/merk-images/('+uuid+r'/'+re.escape(candidate)+r'/'+uuid+r'\.(?:jpg|jpeg|png|webp))',u.path,re.I)
+        if not title or not m.get('og:image:alt') or u.scheme!='https' or u.query or u.fragment or u.username or u.password:
+            print('Skipping listing with missing or invalid metadata',candidate); continue
+        if path and u.hostname and u.hostname.endswith('.supabase.co'):
+            photo=BASE+'/merk-images/'+path.group(1)
+        elif cached and u.netloc=='www.merkmarketplace.com':
+            photo=BASE+u.path
+        else:
+            print('Skipping unsupported image path',candidate); continue
+        chosen=candidate; break
+    if not chosen: raise RuntimeError('No eligible listing among first five candidates; inspect metadata diagnostics above')
     link=BASE+'/?listing='+chosen
-    m=Meta(request(link).decode()).m; title=m.get('og:title',''); photo=m.get('og:image','')
-    if not title or not photo or '/storage/v1/object/public/listing-images/' not in photo or not photo.startswith('https://'): raise RuntimeError('Listing unavailable or image missing')
     print('Selected:',title[:150],link)
-    if os.environ.get('PUBLISH','false').lower()!='true': print('Read-only test passed; no posts created'); return
+    print('Using MERK cached image route:',photo)
+    if os.environ.get('PUBLISH','false').lower()!='true': print('Read-only metadata test passed; no posts created'); return
     with tempfile.TemporaryDirectory() as d:
         d=Path(d); raw=d/'source'; raw.write_bytes(request(photo,cap=1_000_000)); image=d/'product.jpg'; video=d/'product.mp4'
         if not shutil.which('ffmpeg'): raise RuntimeError('FFmpeg missing')
