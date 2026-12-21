@@ -1,0 +1,26 @@
+name: MERK Social Marketing
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Create scheduled posts (false = read-only test)'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 7 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: merk-social
+  cancel-in-progress: false
+jobs:
+  marketing:
+    if: github.event_name == 'workflow_dispatch' || vars.MERK_SOCIAL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+      PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/merk_social.py
