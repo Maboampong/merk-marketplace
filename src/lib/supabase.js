@@ -1,3 +1,4 @@
+import {routedListingImage, fallbackListingImage, IMAGE_WORKER} from './listingImageRouting.js';
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -44,11 +45,11 @@ export async function browseListings({ search = '', categoryId = null, region = 
   return request;
 }
 
-// Opt in only after the Cloudflare image endpoint has been tested.
+const imageOrigin = import.meta.env.VITE_MERK_IMAGE_ORIGIN || IMAGE_WORKER;
 export function listingPhotoUrl(path) {
-  const direct=supabase.storage.from('listing-images').getPublicUrl(path).data.publicUrl;
-  const origin=import.meta.env.VITE_MERK_IMAGE_ORIGIN;
-  if(!origin || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$/i.test(path))return direct;
-  try {const u=new URL(origin);if(u.protocol==='https:')return new URL('/merk-images/'+path,u).href;}catch{}
-  return direct;
+  const direct = supabase.storage.from('listing-images').getPublicUrl(path).data.publicUrl;
+  return routedListingImage(path, direct, imageOrigin);
+}
+export function listingPhotoFallback(event) {
+  fallbackListingImage(event, url, imageOrigin);
 }

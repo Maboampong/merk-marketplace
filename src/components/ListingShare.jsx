@@ -1,3 +1,4 @@
+import {listingPhotoFallback} from '../lib/supabase.js';
 import React,{useEffect,useRef,useState} from 'react';
 export default function ListingShare({item,image,onClose}){
  const dialog=useRef(null),[file,setFile]=useState(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(Boolean(image));
@@ -36,7 +37,7 @@ export default function ListingShare({item,image,onClose}){
  @media(max-width:360px){.merk-share-dialog .ms-body{padding:12px}.merk-share-dialog .ms-preview img{width:64px;height:64px}.merk-share-dialog .ms-action{font-size:12px}}
  `}</style>
  <header className="ms-header"><h2 id="merk-share-heading">Share listing</h2><button type="button" className="ms-close" autoFocus onClick={onClose} aria-label="Close sharing">×</button></header>
- <div className="ms-body"><div className="ms-preview">{image&&<img src={image} alt={item.title}/>}<div style={{minWidth:0}}><h3>{item.title}</h3><div className="ms-price">GH₵ {Number(item.price).toLocaleString('en-GH')}</div></div></div>
+ <div className="ms-body"><div className="ms-preview">{image&&<img onError={listingPhotoFallback} src={image} alt={item.title}/>}<div style={{minWidth:0}}><h3>{item.title}</h3><div className="ms-price">GH₵ {Number(item.price).toLocaleString('en-GH')}</div></div></div>
  <div className="ms-grid">{links.map(([name,href])=><a className="ms-action" key={name} href={href} target="_blank" rel="noopener noreferrer">{name}</a>)}
  <button className="ms-action ms-wide" disabled={loading} onClick={poster}>Download branded advertisement</button><button className="ms-action" onClick={()=>copy(url)}>Copy link</button><button className="ms-action" onClick={()=>copy(caption)}>Copy caption</button>
  {navigator.share&&<button className="ms-action" onClick={async()=>{try{await navigator.share({title:item.title,url})}catch(e){if(e.name!=='AbortError')setNotice('Use Copy link instead.')}}}>More apps</button>}
