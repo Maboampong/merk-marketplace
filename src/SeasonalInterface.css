@@ -31,9 +31,12 @@
 #root .merk-account-admin{margin-top:24px;border-top:1px solid #a8a8a8;padding-top:12px}
 #root .merk-account-admin h2{font-size:17px}
 @media(max-width:760px){
- #root .merk-shopping-home .hero .searchbox .merk-suggest input{background:#fff!important;color:#18232d!important;caret-color:#18232d;border:2px solid #d99a27!important;border-radius:12px!important;padding:12px!important;min-height:48px;width:100%;font-size:16px;color-scheme:light;forced-color-adjust:auto}
- #root .merk-shopping-home .hero .searchbox .merk-suggest input::placeholder{color:#60666c!important;opacity:1}
+ #root .merk-shopping-home .hero .searchbox .merk-suggest input{background:#fff linear-gradient(#fff,#fff)!important;color:#18232d!important;-webkit-text-fill-color:#18232d!important;caret-color:#18232d;border:2px solid #d99a27!important;border-radius:12px!important;padding:12px!important;min-height:48px;width:100%;font-size:16px;color-scheme:only light;forced-color-adjust:auto}
+ #root .merk-shopping-home .hero .searchbox .merk-suggest input::placeholder{color:#60666c!important;-webkit-text-fill-color:#60666c!important;opacity:1}
  #root .merk-shopping-home .hero .searchbox .merk-suggest input:focus{outline:2px solid #f3aa36;outline-offset:2px}
  #root .merk-shopping-home .hero .searchbox{gap:8px;border-radius:14px}
  #root .merk-shopping-home .hero .searchbox>button[type=submit]{background:#f3aa36;color:#101820;border-radius:12px;min-height:44px}
 }
+
+/* Keep account navigation visible below the sticky mobile header. */
+@media(max-width:760px){#root .merk-account-page,#root .merk-clients,#root .merk-request-page,#root .merk-inbox{scroll-margin-top:80px}#root .merk-shopping-home .hero .searchbox .merk-suggest{color-scheme:only light}}
