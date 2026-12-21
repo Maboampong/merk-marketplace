@@ -1,4 +1,4 @@
-"""One product per day; public MERK pages only; no database credentials."""
+"""One product per advertising round; public MERK pages only; no database credentials."""
 import os, json, urllib.request, re, datetime as dt, html, base64, subprocess, tempfile, shutil
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -38,7 +38,14 @@ def main():
         if set(CHANNELS.values()) <= {c['id'] for c in cs}: org=o['id']; channels=cs; break
     if not org: raise RuntimeError('Expected three MERK channels not found; verify IDs')
     print('Verified three MERK channel IDs')
-    today=dt.datetime.now(dt.timezone.utc).date(); marker='MERK daily '+today.isoformat()
+    today=dt.datetime.now(dt.timezone.utc).date()
+    slot=os.environ.get('MERK_SLOT','morning')
+    times={'morning':{'facebook':(8,0),'instagram':(9,0),'tiktok':(12,30)},'evening':{'facebook':(17,0),'instagram':(18,0),'tiktok':(19,30)}}[slot]
+    marker='MERK daily '+today.isoformat()+' '+slot
+    legacy='MERK daily '+today.isoformat()
+    def due_for(service): return dt.datetime.combine(today,dt.time(*times[service]),dt.timezone.utc)
+    def already_posted(cid):
+        return any(marker in x or legacy in x.splitlines() for x in seen.get(cid,[]))
     # Check existing posts before creating anything. Fail closed if retrieval fails.
     seen={}; queues={}
     for status in ('scheduled','sent'):
@@ -47,8 +54,9 @@ def main():
         for e in p['edges']:
             n=e['node']; cid=n['channelId']; seen.setdefault(cid,[]).append(n.get('text') or '')
             if status=='scheduled': queues[cid]=queues.get(cid,0)+1
-    targets=[(s,c) for s,c in CHANNELS.items() if queues.get(c,0)<3 and not any(marker in x for x in seen.get(c,[])) and not next(x for x in channels if x['id']==c)['isQueuePaused']]
+    targets=[(s,c) for s,c in CHANNELS.items() if queues.get(c,0)<3 and not already_posted(c) and due_for(s)>dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5) and not next(x for x in channels if x['id']==c)['isQueuePaused']]
     if not targets: print('No eligible channels'); return
+    for service,cid in targets: print('Planned:',service,due_for(service).isoformat())
     page=request(BASE+'/browse').decode(); ids=list(dict.fromkeys(re.findall(r'\?listing=([0-9a-f-]{36})',page)))
     if not ids: raise RuntimeError('No public listings found')
     # Rotate daily, avoiding recently visible posts where possible.
@@ -89,7 +97,7 @@ def main():
             except (URLError, RuntimeError, TimeoutError) as e:
                 print('Image unavailable or exceeds budget:',type(e).__name__); break
         if chosen or attempts>=5: break
-    if not chosen: raise RuntimeError('No eligible listing among first five candidates; inspect metadata diagnostics above')
+    if not chosen: print('No fresh eligible listing within download budget; skipping round'); return
     link=BASE+'/?listing='+chosen
     print('Selected:',title[:150],link)
     print('Verified downloadable image:',urlsplit(photo).hostname,len(image_bytes),'bytes')
@@ -104,10 +112,12 @@ def main():
             vid=upload(video,org)
         failures=[]
         for service,cid in targets:
-            text=f'{title[:180]}\nDiscover this listing on MERK Marketplace. Contact the seller directly to confirm availability.\n{link}\n#MERKMarketplace #BuyAndSellGhana\n{marker}'
+            intro={'morning':'Discover this listing on MERK Marketplace.','evening':'Explore this featured deal and more on MERK Marketplace. Buy and sell across Ghana with no listing fees.'}[slot]
+            text=f'{title[:180]}\n{intro} Contact the seller directly to confirm availability.\n{link}\n#MERKMarketplace #BuyAndSellGhana\n{marker}'
             if service=='facebook' and today.weekday()==4: text+='\nFollow our daily deals: '+WA
-            hour={'facebook':9,'instagram':12,'tiktok':18}[service]; due=dt.datetime.combine(today,dt.time(hour),dt.timezone.utc)
-            if due<=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5): due=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=15)
+            due=due_for(service)
+            if due<=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5):
+                print(service,'slot too close or passed; skipping'); continue
             kind='video' if service=='tiktok' else 'image'; aid=vid if kind=='video' else asset
             metadata={'facebook':'{facebook:{type:post}}','instagram':'{instagram:{type:post,shouldShareToFeed:true}}','tiktok':'{tiktok:{isBrandOrganic:true}}'}[service]
             q='mutation { createPost(input:{text:'+lit(text)+',channelId:'+lit(cid)+',schedulingType:automatic,mode:customScheduled,dueAt:'+lit(due.isoformat())+',metadata:'+metadata+',assets:[{'+kind+':{id:'+lit(aid)+'}}]}) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }'
