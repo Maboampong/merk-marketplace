@@ -44,3 +44,35 @@
 /* Keep account back controls at the upper left. */
 #root .merk-account-back{justify-content:flex-start}
 #root :is(.merk-account-page,.merk-clients,.merk-inbox) > .detail-back,#root .merk-account-back > .detail-back{display:inline-flex;align-self:flex-start;justify-self:start;margin-inline:0 auto;width:max-content;max-width:100%;float:none;position:relative;inset:auto}
+
+/* Account spacing and desktop-only outer-left navigation. */
+#root .merk-account-menu > .merk-account-admin-first{margin-bottom:12px}
+@media(min-width:1001px){
+ #root :is(.merk-account-page,.merk-clients,.merk-inbox,.merk-request-page) > .detail-back,
+ #root .merk-account-page > .merk-account-back > .detail-back{
+  position:relative;left:calc(24px - (100vw - 100%)/2);margin-inline:0 auto;
+ }
+ /* Percentage offsets resolve against the containing block, not the button. */
+ #root .merk-account-page > .detail-back,#root .merk-account-page > .merk-account-back > .detail-back{left:calc(24px - (100vw - 100%)/2)}
+ #root .merk-request-page > .detail-back{left:calc(24px - (100vw - 100%)/2)}
+}
+/* Mobile-only explicit white input surface. A white SVG image is used rather
+   than a CSS gradient alone, since some browser darkening engines recolour gradients. */
+@media(max-width:1000px){
+ #root .merk-shopping-home .hero form.searchbox .merk-suggest > input[role="combobox"]{
+  color-scheme:only light!important;
+  background-color:#fff!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath fill='%23ffffff' d='M0 0h8v8H0z'/%3E%3C/svg%3E")!important;
+  background-repeat:repeat!important;
+  color:#18232d!important;-webkit-text-fill-color:#18232d!important;caret-color:#18232d!important;
+  border:2px solid #d99a27!important;border-radius:12px!important;
+  padding:12px!important;min-height:48px;width:100%;font-size:16px;
+ }
+ #root .merk-shopping-home .hero form.searchbox .merk-suggest > input[role="combobox"]::placeholder{color:#60666c!important;-webkit-text-fill-color:#60666c!important;opacity:1}
+ #root .merk-install-band .merk-install.wrap .merk-download-link,
+ #root .merk-install-band .merk-install.wrap .merk-download-link:hover,
+ #root .merk-install-band .merk-install.wrap .merk-download-link:active{
+  background:transparent!important;border:0!important;box-shadow:none!important;color:#fff!important;
+  padding:8px 0!important;min-height:44px;text-decoration:none;
+ }
+}
