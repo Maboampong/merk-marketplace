@@ -21,9 +21,11 @@ export default async function handler(req,res,env=process.env){
  }}
  const social=req.query.social==='1';
  const canonical=row?base+'/?listing='+encodeURIComponent(row.id):base+'/';
+ // Keep alternate share URLs out of the index without breaking social previews.
+ const indexable=Boolean(row&&!social);
  const title=row?`${row.title} in ${row.city||row.region||'Ghana'} | MERK`:status===404?'Listing unavailable | MERK':'MERK Marketplace Ghana | Buy & Sell Online for Free';
  const desc=row?[row.title, row.city||row.region, row.condition?.replaceAll('_',' '), `GH₵ ${row.price}`, row.description].filter(Boolean).join(' · ').replace(/\s+/g,' ').slice(0,155):'Buy and sell across Ghana on MERK Marketplace.';
- html=html.replace(/<title>[^]*?<\/title>/i,()=>`<title>${esc(title)}</title>`).replace(/<link rel="canonical"[^>]*>/i,()=>`<link rel="canonical" href="${esc(canonical)}"/>`).replace(/<meta name="robots"[^>]*>/i,()=>`<meta name="robots" content="${row?'index, follow':'noindex, follow'}"/>`);
+ html=html.replace(/<title>[^]*?<\/title>/i,()=>`<title>${esc(title)}</title>`).replace(/<link rel="canonical"[^>]*>/i,()=>`<link rel="canonical" href="${esc(canonical)}"/>`).replace(/<meta name="robots"[^>]*>/i,()=>`<meta name="robots" content="${indexable?'index, follow':'noindex, follow'}"/>`);
  for(const [attr,name,value] of [['name','description',desc],['property','og:title',title],['property','og:description',desc],['property','og:url',row&&social?base+'/share/'+encodeURIComponent(row.id):canonical],['name','twitter:title',title],['name','twitter:description',desc]])html=html.replace(new RegExp(`<meta ${attr}="${name}"[^>]*>`,'i'),()=>`<meta ${attr}="${name}" content="${esc(value)}"/>`);
  // Remove homepage image metadata (including its incorrect fixed dimensions).
  if(id || Object.hasOwn(req.query,'listing')){
@@ -44,7 +46,7 @@ export default async function handler(req,res,env=process.env){
   }
  }
  if(row&&social)html=html.replace('</head>',()=>`<script>history.replaceState(null,'',${JSON.stringify('/?listing='+encodeURIComponent(row.id))});</script></head>`);
- if(row)html=html.replace('<div id="root"></div>',()=>`<div id="root"><main><h1>${esc(row.title)}</h1><p>${esc(row.description)}</p><p>${esc(row.city||'')} ${esc(row.region||'')}</p><p>GH₵ ${esc(row.price)}</p><a href="/">Browse MERK Marketplace</a></main></div>`);
- if(!row)res.setHeader('X-Robots-Tag','noindex, follow');res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(status).send(html);
+ if(row)html=html.replace('<div id="root"></div>',()=>`<div id="root"><main><h1>${esc(row.title)}</h1><p>${esc(row.description)}</p><p>${esc(row.city||'')} ${esc(row.region||'')}</p><p>GH₵ ${esc(row.price)}</p><a href="/">Browse MERK Marketplace</a> · <a href="/browse">Browse categories and regions</a></main></div>`);
+ if(!indexable)res.setHeader('X-Robots-Tag','noindex, follow');res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(status).send(html);
  }catch(e){return res.status(503).send('Marketplace temporarily unavailable. Please retry.');}
 }
