@@ -17,3 +17,23 @@
 /* Single discovery grid and uninterrupted product feed. */
 .merk-shopping-home .merk-home-category-filter{display:none!important}.merk-feed-more{display:flex;margin:18px auto;min-height:44px;align-items:center;justify-content:center}.merk-shopping-home .hero-inner h1{max-width:none}.merk-market-grid>.categories{scroll-margin-top:85px}
 @media(max-width:1000px){.merk-market-grid>.categories{grid-row:1;grid-column:1;padding:8px 0!important}.merk-market-grid>.list-section{grid-row:2;grid-column:1}.merk-market-grid>.categories .eyebrow{display:none}.merk-market-grid>.categories .section-head{margin-bottom:8px}.merk-market-grid>.categories h2{font-size:18px}.merk-market-grid>.categories .cat-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.merk-market-grid>.categories .cat{min-height:76px;padding:6px 2px;gap:4px}.merk-market-grid>.categories .cat b{font-size:11px;line-height:1.2;overflow-wrap:anywhere}.merk-market-grid>.categories .cat .category-art{width:36px;height:36px}.merk-market-grid>.categories .category-expand{min-height:44px;margin:4px auto}.merk-market-grid>.categories .section-head>a{display:none}.merk-market-grid>.list-section{padding-top:8px!important}.merk-shopping-home .merk-search-shortcuts{justify-content:flex-end;margin-top:4px}.merk-shopping-home .merk-search-shortcuts button{min-height:44px}.merk-shopping-home .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.merk-shopping-home .product-info h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.merk-shopping-home .product-info small{overflow-wrap:anywhere}}
+
+/* Independent account screens and mobile search; scoped to avoid public SEO/layout changes. */
+#root .merk-account-page{max-width:900px;min-height:65vh;padding-block:20px 32px}
+#root .merk-account-page h1{font-size:clamp(24px,5vw,34px);margin:18px 0}
+#root .merk-account-back{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#root .merk-account-independent .account-panel{max-height:none;overflow:visible;padding:16px 0;background:transparent}
+#root .merk-account-menu{display:grid;gap:10px;margin:18px 0}
+#root .merk-account-menu button{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;min-height:64px;padding:14px 16px;border:1px solid #a8a8a8;border-radius:12px;background:transparent;color:inherit}
+#root .merk-account-menu button strong,#root .merk-account-menu button small{display:block;color:inherit}
+#root .merk-account-menu button small{font-size:13px;font-weight:400;margin-top:4px;opacity:.85}
+#root .merk-account-menu button:focus-visible{outline:2px solid #f3aa36;outline-offset:2px}
+#root .merk-account-admin{margin-top:24px;border-top:1px solid #a8a8a8;padding-top:12px}
+#root .merk-account-admin h2{font-size:17px}
+@media(max-width:760px){
+ #root .merk-shopping-home .hero .searchbox .merk-suggest input{background:#fff!important;color:#18232d!important;caret-color:#18232d;border:2px solid #d99a27!important;border-radius:12px!important;padding:12px!important;min-height:48px;width:100%;font-size:16px;color-scheme:light;forced-color-adjust:auto}
+ #root .merk-shopping-home .hero .searchbox .merk-suggest input::placeholder{color:#60666c!important;opacity:1}
+ #root .merk-shopping-home .hero .searchbox .merk-suggest input:focus{outline:2px solid #f3aa36;outline-offset:2px}
+ #root .merk-shopping-home .hero .searchbox{gap:8px;border-radius:14px}
+ #root .merk-shopping-home .hero .searchbox>button[type=submit]{background:#f3aa36;color:#101820;border-radius:12px;min-height:44px}
+}
