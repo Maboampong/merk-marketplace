@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createAvatarCache} from '../src/lib/avatarCache.js';
+test('missing avatar uses one metadata check and no downloads',async()=>{let lists=0,downloads=0;const c=createAvatarCache({list:async()=>{lists++;return {data:[]}},download:async()=>{downloads++}});assert.deepEqual(await Promise.all([c.load('a'),c.load('a')]),[null,null]);assert.equal(await c.load('a'),null);assert.equal(lists,1);assert.equal(downloads,0);});
+test('existing avatar shared, upload/remove reflected, account isolated',async()=>{let downloads=0;const blob=new Blob(['photo']);const c=createAvatarCache({list:async id=>({data:id==='a'?[{name:'avatar.jpg',id:'1'}]:[]}),download:async()=>{downloads++;return {data:blob}}});assert.equal(await c.load('a'),blob);assert.equal(await c.load('a'),blob);assert.equal(downloads,1);c.set('a',null);assert.equal(await c.load('a'),null);c.set('a',blob);assert.equal(await c.load('b'),null);c.clear();assert.equal(await c.load('a'),blob);assert.equal(downloads,2);});
+test('temporary error is not permanently cached',async()=>{let n=0;const c=createAvatarCache({list:async()=>++n===1?{error:new Error('offline')}:{data:[]}});await assert.rejects(c.load('a'));assert.equal(await c.load('a'),null);});

@@ -1,0 +1,7 @@
+# MERK maintenance update — 21 December 2026
+Replace the files in the patch at their existing repository paths. No SQL, DNS, Worker or environment variable changes required. Commit together to main and verify the production project deployment.
+- Avatar: check private storage folder before downloading, share in-memory result and in-flight request, clear on sign-out, update immediately on upload/removal. Existing photos remain private. Missing avatar requires one metadata request per page load, not a failed image download. A deletion on another device between list and download can still produce a missing-object error.
+- Vercel: nosniff for site responses; immutable caching for Vite fingerprinted assets. Existing routes retained.
+- Account: active listing thumbnail uses existing Cloudflare route with fallback; pending/moderation images unchanged. Added names to selected profile form fields.
+- Tests: node --test tests/*.test.js passed (8 tests). Vite build not verified because dependencies are absent in the environment.
+- After deploy: sign in without photo, inspect Network for avatar.jpg failures; upload photo, open profile, reload, remove photo, sign out and test another account. Confirm listing images still return HIT on repeat requests. Check homepage response header X-Content-Type-Options: nosniff. Do not publicly cache private API responses. Broader API pagination and caching deferred to avoid changing search behavior.
