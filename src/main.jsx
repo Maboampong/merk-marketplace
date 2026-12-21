@@ -209,7 +209,7 @@ function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloa
     <section className="photo-picker" aria-label="Product photographs">
       <span><Camera size={17}/> Product photographs (up to 10)</span>
       <label className="photo-add"><Plus size={18}/> {photos.length?'Add more photos':'Choose photos'}<input aria-label="Choose product photographs" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy||photos.length>=10} onChange={choosePhotos}/></label>
-      <small aria-live="polite">{photos.length} / 10 selected · JPG, PNG or WEBP · 10 MB each. Select several together or add one at a time.</small>
+      <small aria-live="polite">{photos.length} / 10 selected · JPG, PNG or WEBP · 10 MB per original. MERK automatically compresses each photo to 250 KB or less before upload.</small>
       <div className="photo-previews">{photos.map((file,i)=><PhotoPreview key={`${file.name}-${file.size}-${file.lastModified}`} file={file} onRemove={()=>setPhotos(old=>old.filter((_,j)=>j!==i))} busy={busy}/>)}</div>
       {photos.length>0&&<button type="button" disabled={busy} onClick={()=>{setPhotos([]);setError('');}}>Remove all photos</button>}
       {busy&&<small role="status">{progress}</small>}
