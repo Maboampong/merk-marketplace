@@ -102,14 +102,21 @@ def main():
         if any(s=='tiktok' for s,c in targets):
             subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-vf','pad=1080:1920:0:420:color=0x11191f','-t','8','-r','25','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',str(video)],check=True,timeout=60)
             vid=upload(video,org)
+        failures=[]
         for service,cid in targets:
             text=f'{title[:180]}\nDiscover this listing on MERK Marketplace. Contact the seller directly to confirm availability.\n{link}\n#MERKMarketplace #BuyAndSellGhana\n{marker}'
             if service=='facebook' and today.weekday()==4: text+='\nFollow our daily deals: '+WA
             hour={'facebook':9,'instagram':12,'tiktok':18}[service]; due=dt.datetime.combine(today,dt.time(hour),dt.timezone.utc)
             if due<=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5): due=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=15)
             kind='video' if service=='tiktok' else 'image'; aid=vid if kind=='video' else asset
-            q='mutation { createPost(input:{text:'+lit(text)+',channelId:'+lit(cid)+',schedulingType:automatic,mode:customScheduled,dueAt:'+lit(due.isoformat())+',assets:[{'+kind+':{id:'+lit(aid)+'}}]}) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }'
-            r=gql(q)['createPost'];
-            if not r.get('post'): raise RuntimeError('Post rejected: '+str(r)[:500])
-            print(service,'scheduled',r['post']['id'])
+            metadata={'facebook':'{facebook:{type:post}}','instagram':'{instagram:{type:post,shouldShareToFeed:true}}','tiktok':'{tiktok:{isBrandOrganic:true}}'}[service]
+            q='mutation { createPost(input:{text:'+lit(text)+',channelId:'+lit(cid)+',schedulingType:automatic,mode:customScheduled,dueAt:'+lit(due.isoformat())+',metadata:'+metadata+',assets:[{'+kind+':{id:'+lit(aid)+'}}]}) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }'
+            try:
+                r=gql(q)['createPost']
+                if not r.get('post'): raise RuntimeError('Post rejected: '+str(r)[:500])
+                print(service,'scheduled',r['post']['id'])
+            except Exception as e:
+                failures.append(service)
+                print(service,'publishing failed:',str(e)[:500])
+        if failures: raise RuntimeError('Publishing failed for: '+', '.join(failures))
 if __name__=='__main__': main()
