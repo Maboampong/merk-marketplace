@@ -2,7 +2,7 @@
 import os, json, urllib.request, re, datetime as dt, html, base64, subprocess, tempfile, shutil
 from pathlib import Path
 from urllib.parse import urlsplit
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from html.parser import HTMLParser
 BASE='https://www.merkmarketplace.com'
 WA='https://whatsapp.com/channel/0029VbA4ZOT0lwglJy0MKt0P'
@@ -53,7 +53,7 @@ def main():
     if not ids: raise RuntimeError('No public listings found')
     # Rotate daily, avoiding recently visible posts where possible.
     ids=ids[today.toordinal()%len(ids):]+ids[:today.toordinal()%len(ids)]
-    chosen=None
+    chosen=None; image_bytes=None; attempts=0
     for candidate in [i for i in ids if not any(i in t for texts in seen.values() for t in texts)][:5]:
         try:
             m=Meta(request(BASE+'/share/'+candidate).decode()).m
@@ -66,20 +66,36 @@ def main():
         cached=re.fullmatch(r'/merk-images/('+uuid+r'/'+re.escape(candidate)+r'/'+uuid+r'\.(?:jpg|jpeg|png|webp))',u.path,re.I)
         if not title or not m.get('og:image:alt') or u.scheme!='https' or u.query or u.fragment or u.username or u.password:
             print('Skipping listing with missing or invalid metadata',candidate); continue
+        original=None
         if path and u.hostname and u.hostname.endswith('.supabase.co'):
+            original=photo
             photo=BASE+'/merk-images/'+path.group(1)
         elif cached and u.netloc=='www.merkmarketplace.com':
             photo=BASE+u.path
         else:
             print('Skipping unsupported image path',candidate); continue
-        chosen=candidate; break
+        # Prefer cache; use the exact public metadata URL only if cache returns 404.
+        for source in [photo]+([original] if original else []):
+            if attempts>=5: break
+            attempts+=1
+            try:
+                b=request(source,cap=1_000_000)
+                if not (b.startswith(b'\xff\xd8\xff') or b.startswith(b'\x89PNG\r\n\x1a\n') or (b[:4]==b'RIFF' and b[8:12]==b'WEBP')):
+                    print('Skipping non-image response'); break
+                image_bytes=b; photo=source; chosen=candidate; break
+            except HTTPError as e:
+                print('Image HTTP status:',e.code,'host:',urlsplit(source).hostname)
+                if e.code!=404: break
+            except (URLError, RuntimeError, TimeoutError) as e:
+                print('Image unavailable or exceeds budget:',type(e).__name__); break
+        if chosen or attempts>=5: break
     if not chosen: raise RuntimeError('No eligible listing among first five candidates; inspect metadata diagnostics above')
     link=BASE+'/?listing='+chosen
     print('Selected:',title[:150],link)
-    print('Using MERK cached image route:',photo)
-    if os.environ.get('PUBLISH','false').lower()!='true': print('Read-only metadata test passed; no posts created'); return
+    print('Verified downloadable image:',urlsplit(photo).hostname,len(image_bytes),'bytes')
+    if os.environ.get('PUBLISH','false').lower()!='true': print('Read-only metadata and image download test passed; no posts created'); return
     with tempfile.TemporaryDirectory() as d:
-        d=Path(d); raw=d/'source'; raw.write_bytes(request(photo,cap=1_000_000)); image=d/'product.jpg'; video=d/'product.mp4'
+        d=Path(d); raw=d/'source'; raw.write_bytes(image_bytes); image=d/'product.jpg'; video=d/'product.mp4'
         if not shutil.which('ffmpeg'): raise RuntimeError('FFmpeg missing')
         subprocess.run(['ffmpeg','-v','error','-i',str(raw),'-vf','scale=1080:1080:force_original_aspect_ratio=decrease,pad=1080:1080:(ow-iw)/2:(oh-ih)/2:color=0x11191f','-frames:v','1',str(image)],check=True,timeout=30)
         asset=upload(image,org); vid=None
