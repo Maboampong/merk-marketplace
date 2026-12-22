@@ -5,10 +5,13 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 export const recoveryRoute = window.location.pathname.replace(/\/$/, '') === '/reset-password' || new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
-export const supabase = url && anonKey ? createClient(url, anonKey) : null;
+export const supabase = url && anonKey ? createClient(url, anonKey, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+}) : null;
 // Public reads must never inherit a stale or signed-in account session.
 export const publicSupabase = url && anonKey ? createClient(url, anonKey, {
-  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'merk-public-read' }
+  // No second Auth client: public requests use only the configured public key.
+  accessToken: async () => null
 }) : null;
 export function logPublicError(operation, error) {
   console.error(`[MERK public] ${operation}`, {code: error?.code, message: error?.message, details: error?.details, hint: error?.hint});

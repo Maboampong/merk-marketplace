@@ -294,7 +294,8 @@ function App() {
   }
   useEffect(()=>{
     if(!supabase) {setLoading(false);setLoadError('MERK database connection is not configured.');setCategoryError('Database connection is not configured.');return;}
-    supabase.auth.getSession().then(({data})=>setSession(data.session));
+    // INITIAL_SESSION restores persisted auth; subsequent events keep it current.
+    // A single subscription avoids an older getSession result overwriting a newer event.
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));
     loadCategories();loadListings();
     return ()=>subscription.unsubscribe();
