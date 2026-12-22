@@ -31,3 +31,41 @@
 @media(max-width:760px){#root .merk-detail{width:calc(100% - 24px);padding-top:16px}#root .merk-detail .detail-layout{grid-template-columns:minmax(0,1fr);gap:16px}#root .merk-detail .detail-main-photo{aspect-ratio:4/3}#root .merk-detail .detail-info{padding:18px}#root .merk-detail .detail-thumbs button{flex-basis:76px}#root .merk-detail .detail-description{padding:18px}#root .merk-detail .detail-specifications dl{gap:0 14px}}
 
 @media(max-width:760px){#root .merk-detail .detail-primary{display:contents}#root .merk-detail .detail-gallery{grid-row:1;border:1px solid #e1e5e8;border-radius:12px;overflow:hidden}#root .merk-detail .detail-info{grid-row:2}#root .merk-detail .detail-description{grid-row:3;border:1px solid #e1e5e8;border-radius:12px}}
+
+/* Desktop listing proportions: a centred reading column and independent ad rail. */
+@media(min-width:761px){
+ #root .merk-detail.wrap{width:min(1160px,calc(100% - 48px));margin-inline:auto;padding-top:18px}
+ #root .merk-detail .detail-back{margin-bottom:16px;padding:8px 12px;font-size:14px}
+ #root .merk-detail .detail-layout{grid-template-columns:minmax(0,1fr) minmax(250px,310px);gap:20px;align-items:start}
+ #root .merk-detail .detail-primary{grid-column:1;grid-row:1;border-radius:10px}
+ #root .merk-detail .detail-sidebar{grid-column:2;grid-row:1 / span 2;min-width:0;align-self:stretch}
+ #root .merk-detail .detail-main-photo{aspect-ratio:3/2;max-height:520px;border-top:4px solid #d99a27}
+ #root .merk-detail .detail-image-button img{display:block;object-fit:contain}
+ #root .merk-detail .detail-thumbs{padding:4px 10px 10px;gap:8px}
+ #root .merk-detail .detail-thumbs button{flex:0 0 calc((100% - 32px)/5);aspect-ratio:1.2}
+ #root .merk-detail .detail-description{padding:20px}
+ #root .merk-detail .detail-heading h1{font-size:30px;margin:8px 0 12px}
+ #root .merk-detail .detail-condition{margin-top:18px;padding:14px 0}
+ #root .merk-detail .detail-specifications{padding:18px 0}
+ #root .merk-detail .detail-description h2{font-size:19px;margin-bottom:12px}
+ #root .merk-detail .detail-specifications dl>div{padding:8px 0}
+ #root .merk-detail .detail-specifications dd{font-size:14px}
+ #root .merk-detail .detail-body{padding-top:18px}
+ #root .merk-detail .detail-body p{font-size:14px;line-height:1.65}
+ #root .merk-detail .detail-info{padding:16px;gap:10px;border-radius:10px}
+ #root .merk-detail .detail-info h2{font-size:27px}
+ #root .merk-detail .detail-info>button{padding:10px 8px;font-size:14px}
+ #root .merk-detail .detail-seller{padding:12px 0}
+ #root .merk-detail .detail-safety{font-size:13px;padding:12px}
+ #root .merk-detail .detail-related{grid-column:1;grid-row:2;margin-top:4px;min-width:0}
+ #root .merk-detail .detail-related h2{font-size:22px;margin:0 0 14px}
+ #root .merk-detail .detail-related .product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+ #root .merk-detail .detail-related .product{min-width:0;border-radius:8px;overflow:hidden}
+ #root .merk-detail .detail-related-link>img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+ #root .merk-detail .detail-related .product-info{padding:10px}
+ #root .merk-detail .detail-related .product-info h3{font-size:14px;margin:5px 0;overflow-wrap:anywhere}
+ #root .merk-detail .detail-related .product-info strong{font-size:17px;color:#9a6108}
+ #root .merk-detail .detail-related .product-info p{margin:6px 0;font-size:12px}
+}
+@media(min-width:761px) and (max-width:1000px){#root .merk-detail .detail-related .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){#root .merk-detail .detail-sidebar{grid-row:2;min-width:0}#root .merk-detail .detail-related{grid-row:4;margin-top:12px}}
