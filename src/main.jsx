@@ -1,3 +1,5 @@
+import ListingQuality from './components/ListingQuality.jsx';
+import {pack} from './lib/listingQuality.js';
 import {useAccountSafety,SafetyNotice} from './components/AccountSafety.jsx';
 import {listingPhotoFallback} from './lib/supabase.js';
 import {listingPhotoUrl} from './lib/supabase.js';
@@ -122,6 +124,7 @@ function AuthModal({ onClose, onNotice }) {
 
 function PhotoPreview({file,onRemove,busy}){const [url,setUrl]=useState('');useEffect(()=>{const u=URL.createObjectURL(file);setUrl(u);return()=>URL.revokeObjectURL(u);},[file]);return <div><img src={url} alt={file.name}/><button type="button" disabled={busy} onClick={onRemove}>Remove</button></div>;}
 function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloadCategories}) {
+ const [qualityCategory,setQualityCategory]=useState(''),[qualityDetails,setQualityDetails]=useState({}),[qualityBody,setQualityBody]=useState('');
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [photos,setPhotos]=useState([]);
   const [progress,setProgress]=useState('');
@@ -148,7 +151,7 @@ function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloa
       if(f.get('policy_confirmation')!=='on') throw new Error('Confirm the listing rules before submitting.');
       const categoryId=f.get('category_id');
       const title=String(f.get('title')||'').trim();
-      const description=String(f.get('description')||'').trim();
+      const description=pack(qualityBody,qualityDetails,categories.find(c=>c.id===categoryId)?.name||'',photos.length);
       if(title.length<5||title.length>120) throw new Error('Enter a title of 5–120 characters.');
       if(!f.get('region')||!String(f.get('city')||'').trim()) throw new Error('Choose a region and enter your city.');
       if(f.get('price')===''||!Number.isFinite(parseAmount(f.get('price')))||parseAmount(f.get('price'))<0) throw new Error('Enter a valid nonnegative price.');
@@ -196,17 +199,17 @@ function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloa
     <div className="eyebrow dark">SELL ON MERK</div><h2>Post your listing here</h2>
     <p className="muted">Your listing will be checked by MERK before it appears to buyers.</p>
     <label>Product or service title:<input name="title" required minLength="5" maxLength="120" placeholder="e.g. Samsung Galaxy S23"/></label>
-    <p className="muted">Use your own photos and accurate details. For phones include storage and battery condition; for cars include mileage and known faults; for property include rent terms and amenities. Do not invent details or include private information.</p><label>Description:<textarea name="description" required minLength="20" maxLength="10000" rows="4" placeholder="Describe the model, condition, included accessories, defects and collection arrangements."/></label>
     <div className="two">
       <label>Price (GH₵):<AmountInput name="price" required placeholder="2,500"/></label>
       <label>Condition:<select name="condition" required><option value="brand_new">Brand new</option><option value="like_new">Like new</option><option value="used">Used</option><option value="refurbished">Refurbished</option><option value="for_rent">For rent</option><option value="service">Service</option></select></label>
     </div>
     {categories.length===0&&<div role="alert">{categoryError||"Loading categories…"} <button type="button" onClick={reloadCategories}>Retry categories</button></div>}
-    <label>Category:<select name="category_id" required defaultValue=""><option value="" disabled>Choose a category</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <label>Category:<select name="category_id" required value={qualityCategory} onChange={e=>{setQualityCategory(e.target.value);setQualityDetails({});}}><option value="" disabled>Choose a category</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     <div className="two">
       <label>Region:<select name="region" required defaultValue=""><option value="" disabled>Choose region</option>{regions.map(r=><option key={r}>{r}</option>)}</select></label>
       <label>City or town:<input name="city" required placeholder="e.g. Accra"/></label>
     </div>
+    {qualityCategory&&<ListingQuality category={categories.find(c=>c.id===qualityCategory)?.name||''} details={qualityDetails} setDetails={setQualityDetails} body={qualityBody} setBody={setQualityBody}/>}
     <label>Area or neighbourhood (optional):<input name="area" placeholder="e.g. Madina"/></label>
     <section className="photo-picker" aria-label="Product photographs">
       <span><Camera size={17}/> Product photographs (up to 10)</span>
