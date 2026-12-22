@@ -1,0 +1,2 @@
+select policyname,permissive,roles,cmd,with_check from pg_policies where schemaname='public' and tablename='listings' and policyname in ('merk_secure_listing_insert','merk_secure_guest_insert');
+select has_function_privilege('anon','public.merk_set_deal(uuid,numeric)','EXECUTE') as guest_can_set_deal, has_function_privilege('authenticated','public.merk_set_deal(uuid,numeric)','EXECUTE') as member_can_set_deal, has_function_privilege('anon','public.merk_live_deals()','EXECUTE') as guest_can_browse_deals;
