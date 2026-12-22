@@ -1,3 +1,4 @@
+import {canonicalCategory} from '../src/lib/categoryAliases.js';
 const base='https://www.merkmarketplace.com';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const regions=['Ahafo','Ashanti','Bono','Bono East','Central','Eastern','Greater Accra','North East','Northern','Oti','Savannah','Upper East','Upper West','Volta','Western','Western North'];
@@ -6,6 +7,7 @@ export default async function handler(req,res,env=process.env){
  try{
  const kind=req.query.kind||'', value=req.query.value||'';
  if(kind && !['region','category'].includes(kind) || typeof value!=='string' || value.length>150 || (kind==='region'&&!regions.includes(value)))return res.status(404).send('Page not found');
+ if(kind==='category'&&canonicalCategory(value)!==value){res.setHeader('Location',base+browsePath(kind,canonicalCategory(value)));return res.status(308).end();}
  const key=env.VITE_SUPABASE_ANON_KEY||env.VITE_SUPABASE_PUBLISHABLE_KEY;
  if(!key)throw Error('Missing key');
  const q=new URL('/rest/v1/listings',env.VITE_SUPABASE_URL);
