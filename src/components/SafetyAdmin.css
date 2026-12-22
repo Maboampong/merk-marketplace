@@ -1,0 +1,11 @@
+.merk-safety-page #merk-safety-decision{scroll-margin-top:110px;min-width:0}
+.merk-safety-page .merk-user-directory,.merk-safety-page .merk-safety-alerts{min-width:0;border:1px solid #9995;border-radius:12px;margin:8px 0 18px;overflow-wrap:anywhere}
+.merk-safety-page .merk-directory-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;gap:12px;text-align:left;min-height:44px}
+.merk-safety-page .merk-directory-panel,.merk-safety-page .merk-alert-content{padding:12px;display:grid;gap:8px;min-width:0}
+.merk-safety-page .merk-directory-list{display:grid;gap:6px;max-height: min(340px,45vh);overflow-y:auto;overscroll-behavior:contain}
+.merk-safety-page .merk-directory-list button{text-align:left;min-width:0;overflow-wrap:anywhere;min-height:44px}
+.merk-safety-page .merk-directory-list small{display:block;overflow-wrap:anywhere}
+.merk-safety-page .merk-safety-alerts summary{cursor:pointer;padding:14px;font-weight:700;min-height:44px}
+.merk-safety-page .merk-alert-content article{border:1px solid #9995;border-radius:10px;padding:12px;min-width:0}
+.merk-safety-page .merk-alert-content article button{margin:4px;max-width:100%;white-space:normal}
+@media(max-width:600px){.merk-safety-page .merk-alert-content article button{width:100%;margin:4px 0;min-height:44px}.merk-safety-page #merk-safety-decision input,.merk-safety-page #merk-safety-decision select,.merk-safety-page #merk-safety-decision textarea{width:100%;box-sizing:border-box;font-size:16px}}
