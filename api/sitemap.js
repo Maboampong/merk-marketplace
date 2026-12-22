@@ -1,6 +1,6 @@
 import {browsePath,regions} from './browse.js';
 const base='https://www.merkmarketplace.com';
-const fixed=['/','/download','/legal/terms.html','/legal/privacy.html','/legal/cookies.html','/legal/copyright.html','/legal/listing-rules.html','/guides/','/help/faq.html','/help/about.html','/help/contact.html','/help/safety.html'];
+const fixed=['/','/download','/legal/terms.html','/legal/privacy.html','/legal/cookies.html','/legal/copyright.html','/legal/listing-rules.html','/guides/','/guides/used-phones.html','/guides/used-cars.html','/guides/safe-payments.html','/guides/selling-guide.html','/guides/home-appliances.html','/guides/renting-property.html','/help/faq.html','/help/about.html','/help/contact.html','/help/safety.html'];
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 export default async function handler(req,res,env=process.env){
  try{
