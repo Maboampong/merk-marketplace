@@ -1,0 +1,33 @@
+/* Scoped listing page layout; no global theme changes. */
+#root .merk-detail{width:min(1440px,calc(100% - 64px));padding-top:24px}
+#root .merk-detail .detail-layout{grid-template-columns:minmax(0,2.65fr) minmax(280px,1fr);gap:24px;align-items:start}
+#root .merk-detail .detail-primary{min-width:0;border:1px solid #e1e5e8;border-radius:16px;background:#fff;overflow:hidden}
+#root .merk-detail .detail-gallery{border:0;border-radius:0;padding:0;background:#fff}
+#root .merk-detail .detail-main-photo{aspect-ratio:3/2;border-radius:0;background:#f2f4f6;max-height:720px}
+#root .merk-detail .detail-count{padding:0 20px}
+#root .merk-detail .detail-thumbs{padding:4px 16px 16px;gap:10px}
+#root .merk-detail .detail-thumbs button{flex:0 0 clamp(84px,13%,150px);height:auto;aspect-ratio:1.2}
+#root .merk-detail .detail-thumbs img{object-fit:cover;border-radius:5px}
+#root .merk-detail .detail-description{margin:0;border:0;border-top:1px solid #e1e5e8;border-radius:0;padding:clamp(20px,3vw,36px);color:#18232d}
+#root .merk-detail .detail-heading h1{font-size:clamp(26px,3vw,42px);line-height:1.18;margin:8px 0 16px;overflow-wrap:anywhere}
+#root .merk-detail .detail-heading>small,#root .merk-detail .detail-meta{color:#64748b}
+#root .merk-detail .detail-meta{display:flex;flex-wrap:wrap;gap:12px 24px;font-size:14px}
+#root .merk-detail .detail-meta span{display:inline-flex;align-items:center;gap:6px}
+#root .merk-detail .detail-condition{display:flex;align-items:center;gap:12px;margin-top:24px;padding:18px 0;border-block:1px solid #e5e7eb}
+#root .merk-detail .detail-condition small,#root .merk-detail .detail-seller small{display:block;color:#64748b;font-size:12px}
+#root .merk-detail .detail-condition strong{text-transform:capitalize}
+#root .merk-detail .detail-specifications{padding:24px 0;border-bottom:1px solid #e5e7eb}
+#root .merk-detail .detail-description h2{font-size:21px;margin:0 0 16px}
+#root .merk-detail .detail-specifications dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin:0}
+#root .merk-detail .detail-specifications dl>div{padding:12px 0;border-bottom:1px solid #f0f1f2;min-width:0}
+#root .merk-detail .detail-specifications dt{font-size:12px;color:#64748b}
+#root .merk-detail .detail-specifications dd{margin:4px 0 0;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+#root .merk-detail .detail-body{padding-top:24px}
+#root .merk-detail .detail-body p{margin:0;line-height:1.8}
+#root .merk-detail .detail-info{position:static;padding:24px;gap:14px}
+#root .merk-detail .detail-info h2{font-size:clamp(26px,2.5vw,36px);overflow-wrap:anywhere}
+#root .merk-detail .detail-seller{border-block:1px solid #e5e7eb;padding:16px 0;overflow-wrap:anywhere}
+#root .merk-detail .detail-seller strong{display:block;margin-top:4px}
+@media(max-width:760px){#root .merk-detail{width:calc(100% - 24px);padding-top:16px}#root .merk-detail .detail-layout{grid-template-columns:minmax(0,1fr);gap:16px}#root .merk-detail .detail-main-photo{aspect-ratio:4/3}#root .merk-detail .detail-info{padding:18px}#root .merk-detail .detail-thumbs button{flex-basis:76px}#root .merk-detail .detail-description{padding:18px}#root .merk-detail .detail-specifications dl{gap:0 14px}}
+
+@media(max-width:760px){#root .merk-detail .detail-primary{display:contents}#root .merk-detail .detail-gallery{grid-row:1;border:1px solid #e1e5e8;border-radius:12px;overflow:hidden}#root .merk-detail .detail-info{grid-row:2}#root .merk-detail .detail-description{grid-row:3;border:1px solid #e1e5e8;border-radius:12px}}

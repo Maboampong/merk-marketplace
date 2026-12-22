@@ -48,6 +48,6 @@ export default async function handler(req,res,env=process.env){
  }
  if(row&&social)html=html.replace('</head>',()=>`<script>history.replaceState(null,'',${JSON.stringify('/?listing='+encodeURIComponent(row.id))});</script></head>`);
  if(row)html=html.replace('<div id="root"></div>',()=>`<div id="root"><main><h1>${esc(row.title)}</h1><p>${esc(row.description)}</p><p>${esc(row.city||'')} ${esc(row.region||'')}</p><p>GH₵ ${esc(row.price)}</p><a href="/">Browse MERK Marketplace</a> · <a href="/browse">Browse categories and regions</a></main></div>`);
- if(privateRoute){html=html.replace(/<meta\s+name="google-adsense-account"[^>]*>/gi,'');} if(!indexable)res.setHeader('X-Robots-Tag',privateRoute?'noindex, nofollow':'noindex, follow');res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(status).send(html);
+ if(privateRoute||status!==200||social){html=html.replace(/<script defer src="\/merk-adsense\.js"><\/script>/gi,'');} if(privateRoute){html=html.replace(/<meta\s+name="google-adsense-account"[^>]*>/gi,'');} if(!indexable)res.setHeader('X-Robots-Tag',privateRoute?'noindex, nofollow':'noindex, follow');res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(status).send(html);
  }catch(e){return res.status(503).send('Marketplace temporarily unavailable. Please retry.');}
 }
