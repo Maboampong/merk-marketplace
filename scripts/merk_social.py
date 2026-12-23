@@ -1,17 +1,44 @@
-"""One product per advertising round; public MERK pages only; no database credentials."""
+"""Per-channel listing rotation with durable publishing history; public MERK pages only; no database credentials."""
 import os, json, urllib.request, re, datetime as dt, html, base64, subprocess, tempfile, shutil
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.error import HTTPError, URLError
 from html.parser import HTMLParser
+import xml.etree.ElementTree as ET
+
+STATE_REF="refs/heads/merk-social-state"
+def git(*args, input=None):
+    return subprocess.check_output(["git",*args],input=input).decode().strip()
+def load_state():
+    remote=git("ls-remote","origin",STATE_REF)
+    if not remote: return {}, None
+    git("fetch","--no-tags","origin",STATE_REF)
+    parent=git("rev-parse","FETCH_HEAD")
+    return json.loads(git("show",parent+":history.json")),parent
+def save_state(state,parent):
+    blob=git("hash-object","-w","--stdin",input=json.dumps(state,sort_keys=True).encode())
+    tree=git("mktree",input=f"100644 blob {blob}\thistory.json\n".encode())
+    args=["commit-tree",tree,"-m","Record MERK social scheduling"]
+    if parent: args += ["-p",parent]
+    commit=git(*args)
+    git("push","origin",commit+":"+STATE_REF)
+    return commit
+
 BASE='https://www.merkmarketplace.com'
 WA='https://whatsapp.com/channel/0029VbA4ZOT0lwglJy0MKt0P'
 KEY=os.environ.get('BUFFER_API_KEY','')
 CHANNELS={'facebook':'6b29055b01be4a856c99c1fd','instagram':'6b29051a01be4a856c99c01b','tiktok':'6b29057d01be4a856c99c30f'}
+DOWNLOADS={}
 def request(url, data=None, headers=None, cap=2_000_000):
+    cacheable=data is None and ("/merk-images/" in url or "/storage/v1/object/public/listing-images/" in url or url.startswith(BASE+"/share/"))
+    if cacheable and url in DOWNLOADS:
+        b=DOWNLOADS[url]
+        if len(b)>cap: raise RuntimeError("Response exceeds size budget")
+        return b
     with urllib.request.urlopen(urllib.request.Request(url,data=data,headers=headers or {}),timeout=35) as r:
         b=r.read(cap+1)
         if len(b)>cap: raise RuntimeError('Response exceeds size budget')
+        if cacheable: DOWNLOADS[url]=b
         return b
 
 def gql(q):
@@ -38,31 +65,68 @@ def main():
         if set(CHANNELS.values()) <= {c['id'] for c in cs}: org=o['id']; channels=cs; break
     if not org: raise RuntimeError('Expected three MERK channels not found; verify IDs')
     print('Verified three MERK channel IDs')
-    today=dt.datetime.now(dt.timezone.utc).date()
+    now=dt.datetime.now(dt.timezone.utc)
+    today=now.date()
     slot=os.environ.get('MERK_SLOT','morning')
-    times={'morning':{'facebook':(8,0),'instagram':(9,0),'tiktok':(12,30)},'evening':{'facebook':(17,0),'instagram':(18,0),'tiktok':(19,30)}}[slot]
-    marker='MERK daily '+today.isoformat()+' '+slot
-    legacy='MERK daily '+today.isoformat()
-    def due_for(service): return dt.datetime.combine(today,dt.time(*times[service]),dt.timezone.utc)
-    def already_posted(cid):
-        return any(marker in x or legacy in x.splitlines() for x in seen.get(cid,[]))
-    # Check existing posts before creating anything. Fail closed if retrieval fails.
+    publish=os.environ.get('PUBLISH','false').lower()=='true'
+    state,parent=load_state()
+    times={'morning':{'facebook':(8,0),'instagram':(9,0),'tiktok':(12,30)},'evening':{'facebook':(17,0),'instagram':(18,0),'tiktok':(19,30)}}
     seen={}; queues={}
     for status in ('scheduled','sent'):
         p=gql('query { posts(input:{organizationId:'+lit(org)+',filter:{status:['+status+'],channelIds:'+lit(list(CHANNELS.values()))+'}}) { edges { node { id text channelId } } pageInfo { hasNextPage } } }')['posts']
         if status=='scheduled' and p['pageInfo']['hasNextPage']: raise RuntimeError('Queue too large to verify safely')
         for e in p['edges']:
-            n=e['node']; cid=n['channelId']; seen.setdefault(cid,[]).append(n.get('text') or '')
+            n=e['node']; cid=n['channelId']; text=n.get('text') or ''; seen.setdefault(cid,[]).append(text)
             if status=='scheduled': queues[cid]=queues.get(cid,0)+1
-    targets=[(s,c) for s,c in CHANNELS.items() if queues.get(c,0)<3 and not already_posted(c) and due_for(s)>dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5) and not next(x for x in channels if x['id']==c)['isQueuePaused']]
+            for i in re.findall(r'\?listing=([0-9a-f-]{36})',text):
+                state.setdefault(cid,{}).setdefault(i,{'post':n['id'],'status':status})
+    if publish: parent=save_state(state,parent)
+    def next_due(service,cid):
+        for offset in range(3):
+            day=today+dt.timedelta(days=offset)
+            for round_name in ('morning','evening'):
+                if offset==0 and slot=='evening' and round_name=='morning': continue
+                due=dt.datetime.combine(day,dt.time(*times[round_name][service]),dt.timezone.utc)
+                marker='MERK daily '+day.isoformat()+' '+round_name
+                if due>now+dt.timedelta(minutes=10) and not any(marker in t or 'MERK daily '+day.isoformat() in t.splitlines() for t in seen.get(cid,[])):
+                    return due,marker
+        return None,None
+    targets=[]
+    for service,cid in CHANNELS.items():
+        if queues.get(cid,0)>=3 or next(x for x in channels if x['id']==cid)['isQueuePaused']: continue
+        due,marker=next_due(service,cid)
+        if due: targets.append((service,cid,due,marker))
     if not targets: print('No eligible channels'); return
-    for service,cid in targets: print('Planned:',service,due_for(service).isoformat())
-    page=request(BASE+'/browse').decode(); ids=list(dict.fromkeys(re.findall(r'\?listing=([0-9a-f-]{36})',page)))
-    if not ids: raise RuntimeError('No public listings found')
-    # Rotate daily, avoiding recently visible posts where possible.
-    ids=ids[today.toordinal()%len(ids):]+ids[:today.toordinal()%len(ids)]
+    root=ET.fromstring(request(BASE+'/sitemap.xml',cap=12_000_000))
+    ids=sorted(set(i for loc in root.findall('.//{*}loc') for i in re.findall(r'\?listing=([0-9a-f-]{36})',loc.text or '')))
+    if not ids: raise RuntimeError('No public listings found in sitemap')
+    # Independent channel history; process one item per channel per run.
+    failures=[]
+    for service,cid,due,marker in targets:
+        candidates=[i for i in ids if i not in state.get(cid,{})]
+        if not candidates: print(service,'all discovered listings already scheduled'); continue
+        # Rotate unsuccessful candidates by day, but prefer a stable backlog order.
+        cursor=state.get('_cursor',{}).get(cid,'')
+        candidates=[i for i in candidates if i>cursor]+[i for i in candidates if i<=cursor]
+        print('Planned:',service,due.isoformat(), 'remaining:',len(candidates))
+        try:
+            result=publish_one(service,cid,due,marker,candidates,org,publish)
+        except Exception as e:
+            print(service,"failed:",str(e)[:300]); failures.append(service); continue
+        if result and publish:
+            chosen,post=result
+            state.setdefault(cid,{})[chosen]={'post':post,'status':'scheduled'}
+            state.setdefault('_cursor',{})[cid]=chosen
+            parent=save_state(state,parent)
+        elif publish:
+            state.setdefault('_cursor',{})[cid]=candidates[min(4,len(candidates)-1)]
+            parent=save_state(state,parent)
+
+    if failures: raise RuntimeError("Publishing failed for: "+", ".join(failures))
+
+def publish_one(service,cid,due,marker,candidates,org,publish):
     chosen=None; image_bytes=None; attempts=0
-    for candidate in [i for i in ids if not any(i in t for texts in seen.values() for t in texts)][:5]:
+    for candidate in candidates[:5]:
         try:
             m=Meta(request(BASE+'/share/'+candidate).decode()).m
         except HTTPError as e:
@@ -101,32 +165,25 @@ def main():
     link=BASE+'/?listing='+chosen
     print('Selected:',title[:150],link)
     print('Verified downloadable image:',urlsplit(photo).hostname,len(image_bytes),'bytes')
-    if os.environ.get('PUBLISH','false').lower()!='true': print('Read-only metadata and image download test passed; no posts created'); return
+    if not publish: print('Read-only metadata and image download test passed; no posts created'); return
     with tempfile.TemporaryDirectory() as d:
         d=Path(d); raw=d/'source'; raw.write_bytes(image_bytes); image=d/'product.jpg'; video=d/'product.mp4'
         if not shutil.which('ffmpeg'): raise RuntimeError('FFmpeg missing')
         subprocess.run(['ffmpeg','-v','error','-i',str(raw),'-vf','scale=1080:1080:force_original_aspect_ratio=decrease,pad=1080:1080:(ow-iw)/2:(oh-ih)/2:color=0x11191f','-frames:v','1',str(image)],check=True,timeout=30)
-        asset=upload(image,org); vid=None
-        if any(s=='tiktok' for s,c in targets):
+        asset=None; vid=None
+        if service=='tiktok':
             subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-vf','pad=1080:1920:0:420:color=0x11191f','-t','8','-r','25','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',str(video)],check=True,timeout=60)
             vid=upload(video,org)
-        failures=[]
-        for service,cid in targets:
-            intro={'morning':'Discover this listing on MERK Marketplace.','evening':'Explore this featured deal and more on MERK Marketplace. Buy and sell across Ghana with no listing fees.'}[slot]
-            text=f'{title[:180]}\n{intro} Contact the seller directly to confirm availability.\n{link}\n#MERKMarketplace #BuyAndSellGhana\n{marker}'
-            if service=='facebook' and today.weekday()==4: text+='\nFollow our daily deals: '+WA
-            due=due_for(service)
-            if due<=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5):
-                print(service,'slot too close or passed; skipping'); continue
-            kind='video' if service=='tiktok' else 'image'; aid=vid if kind=='video' else asset
-            metadata={'facebook':'{facebook:{type:post}}','instagram':'{instagram:{type:post,shouldShareToFeed:true}}','tiktok':'{tiktok:{isBrandOrganic:true}}'}[service]
-            q='mutation { createPost(input:{text:'+lit(text)+',channelId:'+lit(cid)+',schedulingType:automatic,mode:customScheduled,dueAt:'+lit(due.isoformat())+',metadata:'+metadata+',assets:[{'+kind+':{id:'+lit(aid)+'}}]}) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }'
-            try:
-                r=gql(q)['createPost']
-                if not r.get('post'): raise RuntimeError('Post rejected: '+str(r)[:500])
-                print(service,'scheduled',r['post']['id'])
-            except Exception as e:
-                failures.append(service)
-                print(service,'publishing failed:',str(e)[:500])
-        if failures: raise RuntimeError('Publishing failed for: '+', '.join(failures))
+        else: asset=upload(image,org)
+        text=f'{title[:180]}\nDiscover this listing on MERK Marketplace. Contact the seller directly to confirm availability.\n{link}\n#MERKMarketplace #BuyAndSellGhana\n{marker}'
+        if service=='facebook' and due.weekday()==4: text+='\nFollow our daily deals: '+WA
+        if due<=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5):
+            print(service,'slot too close; will retry next run'); return
+        kind='video' if service=='tiktok' else 'image'; aid=vid if kind=='video' else asset
+        metadata={'facebook':'{facebook:{type:post}}','instagram':'{instagram:{type:post,shouldShareToFeed:true}}','tiktok':'{tiktok:{isBrandOrganic:true}}'}[service]
+        q='mutation { createPost(input:{text:'+lit(text)+',channelId:'+lit(cid)+',schedulingType:automatic,mode:customScheduled,dueAt:'+lit(due.isoformat())+',metadata:'+metadata+',assets:[{'+kind+':{id:'+lit(aid)+'}}]}) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }'
+        r=gql(q)['createPost']
+        if not r.get('post'): raise RuntimeError('Post rejected: '+str(r)[:500])
+        print(service,'scheduled',r['post']['id'])
+        return chosen,r['post']['id']
 if __name__=='__main__': main()
