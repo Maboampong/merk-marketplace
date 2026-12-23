@@ -27,7 +27,7 @@ def save_state(state,parent):
 BASE='https://www.merkmarketplace.com'
 WA='https://whatsapp.com/channel/0029VbA4ZOT0lwglJy0MKt0P'
 KEY=os.environ.get('BUFFER_API_KEY','')
-CHANNELS={'facebook':'6b29055b01be4a856c99c1fd','instagram':'6b29051a01be4a856c99c01b','tiktok':'6b29057d01be4a856c99c30f'}
+CHANNELS={'facebook':'6b29055b01be4a856c99c1fd','instagram':'6b29051a01be4a856c99c01b','tiktok':'6b2bdae501be4a856cc8ac7e'}
 DOWNLOADS={}
 def request(url, data=None, headers=None, cap=2_000_000):
     cacheable=data is None and ("/merk-images/" in url or "/storage/v1/object/public/listing-images/" in url or url.startswith(BASE+"/share/"))
