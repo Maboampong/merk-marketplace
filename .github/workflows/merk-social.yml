@@ -15,7 +15,7 @@ on:
     - cron: '17 6 * * *'
     - cron: '17 15 * * *'
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: merk-social
   cancel-in-progress: false
@@ -37,4 +37,8 @@ jobs:
             sudo apt-get install -y ffmpeg
           fi
           ffmpeg -version
+      - name: Configure publishing history identity
+        run: |
+          git config user.name "MERK Social Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - run: python3 scripts/merk_social.py
