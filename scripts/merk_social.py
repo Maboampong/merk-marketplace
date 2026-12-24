@@ -100,7 +100,12 @@ def render_video(image, video, title, seed):
     with wave.open(str(voice),'rb') as w:
         duration=max(8, math.ceil(w.getnframes()/w.getframerate()+1.2))
     make_music(music,seed,duration)
-    subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-i',str(music),'-i',str(voice),'-filter_complex','[1:a]aresample=48000,volume=0.08[m];[2:a]aresample=48000,volume=1,afade=t=in:d=0.025,adelay=400:all=1,apad[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.75:level=0[a]','-map','0:v','-map','[a]','-vf','pad=1080:1920:0:420:color=0x11191f','-t',str(duration),'-r','25','-c:v','libx264','-preset','fast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-movflags','+faststart',str(video)],check=True,timeout=120)
+    subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-i',str(music),'-i',str(voice),'-filter_complex','[1:a]aresample=48000,volume=0.08[m];[2:a]aresample=48000,volume=1,afade=t=in:d=0.025,adelay=400:all=1,apad[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.75:level=0[a]','-map','0:v','-map','[a]','-vf','pad=1080:1920:0:420:color=0x11191f','-t',str(duration),'-r','25','-c:v','libx264','-preset','fast','-profile:v','high','-level:v','4.1','-threads','2','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-movflags','+faststart',str(video)],check=True,timeout=120)
+    probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(video)]))
+    streams=probe['streams']
+    if not any(x.get('codec_name')=='h264' and x.get('pix_fmt')=='yuv420p' for x in streams) or not any(x.get('codec_name')=='aac' for x in streams):
+        raise RuntimeError('Video compatibility check failed')
+    subprocess.run(['ffmpeg','-v','error','-xerror','-i',str(video),'-f','null','-'],check=True,timeout=120)
     print('Narrated video generated:',duration,'seconds')
 
 def main():
@@ -113,10 +118,19 @@ def main():
     if not org: raise RuntimeError('Expected three MERK channels not found; verify IDs')
     print('Verified three MERK channel IDs')
     repair_ids=set(os.environ.get('MERK_REPAIR_IDS','').replace(',', ' ').split())
-    if repair_ids:
+    repair_queue=os.environ.get('MERK_REPAIR_QUEUE','false').lower()=='true'
+    if repair_ids or repair_queue:
         p=gql('query { posts(input:{organizationId:'+lit(org)+',filter:{status:[scheduled],channelIds:'+lit(list(CHANNELS.values()))+'}}) { edges { node { id text channelId } } pageInfo { hasNextPage } } }')['posts']
         if p['pageInfo']['hasNextPage']: raise RuntimeError('Queue too large to verify safely')
         nodes={e['node']['id']:e['node'] for e in p['edges']}
+        if repair_queue:
+            # Only the four videos identified in the December 24 queue review.
+            wanted={'tiktok': ['cannon camera', 'iphone 15 pro max', 'toyota prado all rounder'], 'instagram':['toyota yaris 2011']}
+            for service,titles in wanted.items():
+                for title in titles:
+                    matches=[pid for pid,n in nodes.items() if n['channelId']==CHANNELS[service] and (n.get('text') or '').split('–',1)[0].strip().casefold()==title]
+                    if len(matches)!=1: raise RuntimeError('Expected exactly one scheduled post for '+service+' / '+title+'; use explicit repair IDs for remaining posts')
+                    repair_ids.add(matches[0])
         if not repair_ids <= nodes.keys(): raise RuntimeError('Some requested IDs are not currently scheduled')
         for pid in sorted(repair_ids):
             n=nodes[pid]; text=n.get('text') or ''
@@ -124,6 +138,7 @@ def main():
             if len(set(ids))!=1: raise RuntimeError('Cannot identify listing for '+pid)
             service=next(k for k,v in CHANNELS.items() if v==n['channelId'])
             publish_one(service,n['channelId'],dt.datetime.now(dt.timezone.utc),'repair',[ids[0]],org,False,preview_id=pid)
+            Path('merk-previews',service+'-'+pid+'-caption.txt').write_text(text,encoding='utf-8')
         return
     now=dt.datetime.now(dt.timezone.utc)
     today=now.date()
