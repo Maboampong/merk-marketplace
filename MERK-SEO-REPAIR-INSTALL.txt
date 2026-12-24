@@ -1,0 +1,7 @@
+MERK SEO repair — based on main (23)
+Upload the changed files at their matching paths to main. Do not delete other files.
+No SQL, environment variable, Buffer, GitHub workflow, ads.txt or verification changes needed.
+Existing listing query URLs remain canonical. Share URLs remain available for previews.
+After Vercel production is Ready, check homepage, listing, share, /browse, /guides/, /sitemap.xml and ads.txt. If Cloudflare Worker is serving the website rather than Vercel, deploy the updated source there too.
+Search Console: inspect an active listing from the report and compare user-declared and Google-selected canonical. Run Test Live URL. Request indexing for the canonical URL if eligible. Inspect populated category and region pages and the six guides. Submit sitemap.xml once if needed. Empty pages and generic search intentionally remain noindex; valid redirects and duplicate URLs need not disappear from reports. Validate only genuinely corrected issues. Google decides indexing and review timing.
+Local tests use mocked database responses, not production. Full Vite build and live crawler tests were not performed. Roll back via GitHub revert if needed. Public listing HTML cached for 60 seconds; browse/sitemap retain 300 seconds. Closed listings may remain in cached HTML briefly. No database permissions changed.

@@ -1,3 +1,5 @@
+import {canonicalCategory} from '../src/lib/categoryAliases.js';
+import {browsePath,regions} from './browse.js';
 const base='https://www.merkmarketplace.com';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export default async function handler(req,res,env=process.env){
@@ -20,10 +22,14 @@ export default async function handler(req,res,env=process.env){
  const r=await fetch(url,{headers:{apikey:key},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Database unavailable');row=(await r.json())[0];if(!row)status=404;
  }}
  const social=req.query.social==='1';
- const canonical=row?base+'/?listing='+encodeURIComponent(row.id):base+'/';
+ const filteredSearch=!id&&req.query.page==='search'&&!req.query.q;
+ const cat=typeof req.query.category==='string'&&req.query.category!=='All categories'?canonicalCategory(req.query.category):'';
+ const region=typeof req.query.region==='string'&&regions.includes(req.query.region)?req.query.region:'';
+ const canonical=row?base+'/?listing='+encodeURIComponent(row.id):filteredSearch&&cat&&!region?base+browsePath('category',cat):filteredSearch&&region&&!cat?base+browsePath('region',region):base+'/';
  // Keep alternate share URLs out of the index without breaking social previews.
  const privateRoute=Boolean(req.query.panel||req.query.tab||['account','messages'].includes(req.query.page));
  const indexable=Boolean(row&&!social&&!privateRoute);
+ if(indexable&&Object.keys(req.query).length===1)res.setHeader('Cache-Control','public, s-maxage=60');
  const title=row?`${row.title} in ${row.city||row.region||'Ghana'} | MERK`:status===404?'Listing unavailable | MERK':'MERK Marketplace Ghana | Buy & Sell Online for Free';
  const desc=row?[row.title, row.city||row.region, row.condition?.replaceAll('_',' '), `GH₵ ${row.price}`, row.description].filter(Boolean).join(' · ').replace(/\s+/g,' ').slice(0,155):'Buy and sell across Ghana on MERK Marketplace.';
  html=html.replace(/<title>[^]*?<\/title>/i,()=>`<title>${esc(title)}</title>`).replace(/<link rel="canonical"[^>]*>/i,()=>`<link rel="canonical" href="${esc(canonical)}"/>`).replace(/<meta name="robots"[^>]*>/i,()=>`<meta name="robots" content="${indexable?'index, follow':'noindex, follow'}"/>`);
@@ -47,7 +53,8 @@ export default async function handler(req,res,env=process.env){
   }
  }
  if(row&&social)html=html.replace('</head>',()=>`<script>history.replaceState(null,'',${JSON.stringify('/?listing='+encodeURIComponent(row.id))});</script></head>`);
- if(row)html=html.replace('<div id="root"></div>',()=>`<div id="root"><main><h1>${esc(row.title)}</h1><p>${esc(row.description)}</p><p>${esc(row.city||'')} ${esc(row.region||'')}</p><p>GH₵ ${esc(row.price)}</p><a href="/">Browse MERK Marketplace</a> · <a href="/browse">Browse categories and regions</a></main></div>`);
+ if(!row)html=html.replace(/<div id="root">[^]*?<\/div>/,'<div id="root"></div>');
+ if(row)html=html.replace(/<div id="root">[^]*?<\/div>/,()=>`<div id="root"><main><h1>${esc(row.title)}</h1><p>${esc(row.description)}</p><p>${esc(row.city||'')} ${esc(row.region||'')}</p><p>GH₵ ${esc(row.price)}</p><p>${esc((row.condition||'').replaceAll('_',' '))}</p><p>Contact the seller directly to confirm availability, inspect the item and agree on payment. MERK does not process payments.</p><p><a href="/guides/safe-payments.html">Safe buying advice</a></p><a href="/">Browse MERK Marketplace</a> · <a href="/browse">Browse categories and regions</a></main></div>`);
  if(privateRoute||status!==200||social){html=html.replace(/<script defer src="\/merk-adsense\.js"><\/script>/gi,'');} if(privateRoute){html=html.replace(/<meta\s+name="google-adsense-account"[^>]*>/gi,'');} if(!indexable)res.setHeader('X-Robots-Tag',privateRoute?'noindex, nofollow':'noindex, follow');res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(status).send(html);
  }catch(e){return res.status(503).send('Marketplace temporarily unavailable. Please retry.');}
 }
