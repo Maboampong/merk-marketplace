@@ -76,20 +76,31 @@ def make_music(path, seed, duration=8):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(samples.tobytes())
 
 def narration_text(title):
+    from num2words import num2words
     title = re.sub(r'\s*[|–—-]\s*MERK Marketplace(?: Ghana)?\s*$', '', title, flags=re.I)
-    title = re.sub(r'(?:GH[₵¢]|GHS)\s*([0-9][0-9,]*(?:\.[0-9]+)?)', lambda m: m.group(1).replace(',', '') + ' Ghana cedis', title, flags=re.I)
-    title = ' '.join(title.split())[:240]
-    return title.rstrip(' .') + '. Discover this listing on MERK Marketplace. Contact the seller directly to confirm availability.'
+    def money(m):
+        from decimal import Decimal
+        amount=Decimal(m.group(1).replace(',', ''))
+        whole=int(amount); fraction=int((amount-whole)*100)
+        return num2words(whole, lang='en') + (' Ghana cedi' if whole==1 else ' Ghana cedis') + ((' and '+num2words(fraction,lang='en')+' pesewas') if fraction else '')
+    title = re.sub(r'(?:GH[₵¢]|GHS)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', money, title, flags=re.I)
+    for pattern, spoken in [(r'\biphone\b','eye phone'),(r'\bipad\b','eye pad'),(r'\bmacbook\b','Mac book'),(r'\bwi[ -]?fi\b','why fie'),(r'\b(GB|TB|RAM|SSD|HP|USB|LED|TV|PC|BMW|LG|PS)\b',None)]:
+        title=re.sub(pattern, lambda m: spoken or ' '.join(m.group().upper()), title, flags=re.I)
+    title=re.sub(r'\b([A-Za-z]+)([0-9]+)\b',r'\1 \2',title)
+    title=re.sub(r'\b[0-9]+\b',lambda m:num2words(int(m.group()),lang='en') if len(m.group())<=9 else ' '.join(m.group()),title)
+    title = ' '.join(title.split())
+    title = re.sub(r'\s*[–—|]\s*', '. ', title)
+    return title.rstrip(' .') + '. Discover this listing on Merk Marketplace. Contact the seller directly to confirm availability.'
 
 def render_video(image, video, title, seed):
     d=video.parent; voice=d/'voice.wav'; music=d/'music.wav'
     model=Path(os.environ.get('MERK_VOICE_MODEL','/tmp/merk-voice/en_US-amy-medium.onnx'))
     if not model.is_file(): raise RuntimeError('Neural voice model missing')
-    subprocess.run(['piper','--model',str(model),'--output_file',str(voice)], input=narration_text(title).encode('utf-8'),check=True,timeout=90)
+    subprocess.run(['piper','--model',str(model),'--length_scale','1.08','--noise_scale','0.45','--noise_w','0.55','--output_file',str(voice)], input=narration_text(title).encode('utf-8'),check=True,timeout=90)
     with wave.open(str(voice),'rb') as w:
         duration=max(8, math.ceil(w.getnframes()/w.getframerate()+1.2))
     make_music(music,seed,duration)
-    subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-i',str(music),'-i',str(voice),'-filter_complex','[1:a]volume=0.20[m];[2:a]adelay=400:all=1,apad[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9[a]','-map','0:v','-map','[a]','-vf','pad=1080:1920:0:420:color=0x11191f','-t',str(duration),'-r','25','-c:v','libx264','-preset','fast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-ar','48000','-ac','2','-movflags','+faststart',str(video)],check=True,timeout=120)
+    subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-i',str(music),'-i',str(voice),'-filter_complex','[1:a]aresample=48000,volume=0.10[m];[2:a]aresample=48000,highpass=f=75,lowpass=f=10000,acompressor=threshold=0.125:ratio=2:attack=15:release=150,volume=0.78,afade=t=in:d=0.025,adelay=400:all=1,apad[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.75:level=0[a]','-map','0:v','-map','[a]','-vf','pad=1080:1920:0:420:color=0x11191f','-t',str(duration),'-r','25','-c:v','libx264','-preset','fast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-movflags','+faststart',str(video)],check=True,timeout=120)
     print('Narrated video generated:',duration,'seconds')
 
 def main():
@@ -206,7 +217,7 @@ def publish_one(service,cid,due,marker,candidates,org,publish):
         if not shutil.which('ffmpeg'): raise RuntimeError('FFmpeg missing')
         subprocess.run(['ffmpeg','-v','error','-i',str(raw),'-vf','scale=1080:1080:force_original_aspect_ratio=decrease,pad=1080:1080:(ow-iw)/2:(oh-ih)/2:color=0x11191f','-frames:v','1',str(image)],check=True,timeout=30)
         asset=None; vid=None
-        if service in ('instagram','tiktok'):
+        if service in ('facebook','instagram','tiktok'):
             render_video(image,video,title,chosen+service+marker)
             if not publish: print("Read-only video render passed; no posts created"); return
             vid=upload(video,org)
@@ -217,7 +228,7 @@ def publish_one(service,cid,due,marker,candidates,org,publish):
         if service=='facebook' and due.weekday()==4: text+='\nFollow our daily deals: '+WA
         if due<=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5):
             print(service,'slot too close; will retry next run'); return
-        kind='video' if service in ('instagram','tiktok') else 'image'; aid=vid if kind=='video' else asset
+        kind='video' if service in ('facebook','instagram','tiktok') else 'image'; aid=vid if kind=='video' else asset
         metadata={'facebook':'{facebook:{type:post}}','instagram':'{instagram:{type:reel,shouldShareToFeed:true}}','tiktok':'{tiktok:{isBrandOrganic:true}}'}[service]
         q='mutation { createPost(input:{text:'+lit(text)+',channelId:'+lit(cid)+',schedulingType:automatic,mode:customScheduled,dueAt:'+lit(due.isoformat())+',metadata:'+metadata+',assets:[{'+kind+':{id:'+lit(aid)+'}}]}) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }'
         r=gql(q)['createPost']
