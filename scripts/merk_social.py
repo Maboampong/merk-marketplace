@@ -76,31 +76,31 @@ def make_music(path, seed, duration=8):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(samples.tobytes())
 
 def narration_text(title):
-    from num2words import num2words
-    title = re.sub(r'\s*[|–—-]\s*MERK Marketplace(?: Ghana)?\s*$', '', title, flags=re.I)
-    def money(m):
-        from decimal import Decimal
-        amount=Decimal(m.group(1).replace(',', ''))
-        whole=int(amount); fraction=int((amount-whole)*100)
-        return num2words(whole, lang='en') + (' Ghana cedi' if whole==1 else ' Ghana cedis') + ((' and '+num2words(fraction,lang='en')+' pesewas') if fraction else '')
-    title = re.sub(r'(?:GH[₵¢]|GHS)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', money, title, flags=re.I)
-    for pattern, spoken in [(r'\biphone\b','eye phone'),(r'\bipad\b','eye pad'),(r'\bmacbook\b','Mac book'),(r'\bwi[ -]?fi\b','why fie'),(r'\b(GB|TB|RAM|SSD|HP|USB|LED|TV|PC|BMW|LG|PS)\b',None)]:
-        title=re.sub(pattern, lambda m: spoken or ' '.join(m.group().upper()), title, flags=re.I)
-    title=re.sub(r'\b([A-Za-z]+)([0-9]+)\b',r'\1 \2',title)
-    title=re.sub(r'\b[0-9]+\b',lambda m:num2words(int(m.group()),lang='en') if len(m.group())<=9 else ' '.join(m.group()),title)
-    title = ' '.join(title.split())
-    title = re.sub(r'\s*[–—|]\s*', '. ', title)
-    return title.rstrip(' .') + '. Discover this listing on Merk Marketplace. Contact the seller directly to confirm availability.'
+    title=re.sub(r'\s*[|–—-]\s*MERK Marketplace(?: Ghana)?\s*$', '', title, flags=re.I)
+    title=re.sub(r'(?:GH[₵¢]|GHS)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', lambda m: m.group(1)+' Ghana cedis',title,flags=re.I)
+    title=re.sub(r'\biphone\b','iPhone',title,flags=re.I)
+    title=re.sub(r'\btoyota\b','Toyota',title,flags=re.I)
+    title=re.sub(r'\s*[–—|]\s*','. ',title)
+    return ' '.join(title.split()).rstrip(' .')+'. Discover this listing on Merk Marketplace. Contact the seller directly to confirm availability.'
 
+VOICE_PIPELINE=None
 def render_video(image, video, title, seed):
+    global VOICE_PIPELINE
+    import numpy as np
+    import soundfile as sf
+    from kokoro import KPipeline
     d=video.parent; voice=d/'voice.wav'; music=d/'music.wav'
-    model=Path(os.environ.get('MERK_VOICE_MODEL','/tmp/merk-voice/en_US-amy-medium.onnx'))
-    if not model.is_file(): raise RuntimeError('Neural voice model missing')
-    subprocess.run(['piper','--model',str(model),'--length_scale','1.08','--noise_scale','0.45','--noise_w','0.55','--output_file',str(voice)], input=narration_text(title).encode('utf-8'),check=True,timeout=90)
+    if VOICE_PIPELINE is None: VOICE_PIPELINE=KPipeline(lang_code='a',repo_id='hexgrad/Kokoro-82M',device='cpu')
+    chunks=[np.asarray(audio,dtype=np.float32) for _,_,audio in VOICE_PIPELINE(narration_text(title),voice='af_heart',speed=1.0) if audio is not None]
+    if not chunks: raise RuntimeError('No speech generated')
+    speech=np.concatenate(chunks)
+    peak=float(np.max(np.abs(speech)))
+    if not np.isfinite(speech).all() or peak<0.001: raise RuntimeError('Invalid speech audio')
+    sf.write(str(voice),speech*(0.72/peak),24000,subtype='PCM_16')
     with wave.open(str(voice),'rb') as w:
         duration=max(8, math.ceil(w.getnframes()/w.getframerate()+1.2))
     make_music(music,seed,duration)
-    subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-i',str(music),'-i',str(voice),'-filter_complex','[1:a]aresample=48000,volume=0.10[m];[2:a]aresample=48000,highpass=f=75,lowpass=f=10000,acompressor=threshold=0.125:ratio=2:attack=15:release=150,volume=0.78,afade=t=in:d=0.025,adelay=400:all=1,apad[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.75:level=0[a]','-map','0:v','-map','[a]','-vf','pad=1080:1920:0:420:color=0x11191f','-t',str(duration),'-r','25','-c:v','libx264','-preset','fast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-movflags','+faststart',str(video)],check=True,timeout=120)
+    subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-i',str(music),'-i',str(voice),'-filter_complex','[1:a]aresample=48000,volume=0.08[m];[2:a]aresample=48000,volume=1,afade=t=in:d=0.025,adelay=400:all=1,apad[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.75:level=0[a]','-map','0:v','-map','[a]','-vf','pad=1080:1920:0:420:color=0x11191f','-t',str(duration),'-r','25','-c:v','libx264','-preset','fast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-movflags','+faststart',str(video)],check=True,timeout=120)
     print('Narrated video generated:',duration,'seconds')
 
 def main():
@@ -112,6 +112,19 @@ def main():
         if set(CHANNELS.values()) <= {c['id'] for c in cs}: org=o['id']; channels=cs; break
     if not org: raise RuntimeError('Expected three MERK channels not found; verify IDs')
     print('Verified three MERK channel IDs')
+    repair_ids=set(os.environ.get('MERK_REPAIR_IDS','').replace(',', ' ').split())
+    if repair_ids:
+        p=gql('query { posts(input:{organizationId:'+lit(org)+',filter:{status:[scheduled],channelIds:'+lit(list(CHANNELS.values()))+'}}) { edges { node { id text channelId } } pageInfo { hasNextPage } } }')['posts']
+        if p['pageInfo']['hasNextPage']: raise RuntimeError('Queue too large to verify safely')
+        nodes={e['node']['id']:e['node'] for e in p['edges']}
+        if not repair_ids <= nodes.keys(): raise RuntimeError('Some requested IDs are not currently scheduled')
+        for pid in sorted(repair_ids):
+            n=nodes[pid]; text=n.get('text') or ''
+            ids=re.findall(r'\?listing=([0-9a-f-]{36})',text)
+            if len(set(ids))!=1: raise RuntimeError('Cannot identify listing for '+pid)
+            service=next(k for k,v in CHANNELS.items() if v==n['channelId'])
+            publish_one(service,n['channelId'],dt.datetime.now(dt.timezone.utc),'repair',[ids[0]],org,False,preview_id=pid)
+        return
     now=dt.datetime.now(dt.timezone.utc)
     today=now.date()
     slot=os.environ.get('MERK_SLOT','morning')
@@ -171,7 +184,7 @@ def main():
 
     if failures: raise RuntimeError("Publishing failed for: "+", ".join(failures))
 
-def publish_one(service,cid,due,marker,candidates,org,publish):
+def publish_one(service,cid,due,marker,candidates,org,publish,preview_id=None):
     chosen=None; image_bytes=None; attempts=0
     for candidate in candidates[:5]:
         try:
@@ -208,6 +221,7 @@ def publish_one(service,cid,due,marker,candidates,org,publish):
             except (URLError, RuntimeError, TimeoutError) as e:
                 print('Image unavailable or exceeds budget:',type(e).__name__); break
         if chosen or attempts>=5: break
+    if not chosen and preview_id: raise RuntimeError('Replacement image unavailable for '+preview_id)
     if not chosen: print('No fresh eligible listing within download budget; skipping round'); return
     link=BASE+'/?listing='+chosen
     print('Selected:',title[:150],link)
@@ -219,7 +233,12 @@ def publish_one(service,cid,due,marker,candidates,org,publish):
         asset=None; vid=None
         if service in ('facebook','instagram','tiktok'):
             render_video(image,video,title,chosen+service+marker)
-            if not publish: print("Read-only video render passed; no posts created"); return
+            if not publish:
+                out=Path('merk-previews'); out.mkdir(exist_ok=True)
+                name=service+'-'+(preview_id or chosen)
+                shutil.copyfile(video,out/(name+'.mp4'))
+                (out/(name+'.txt')).write_text(narration_text(title)+'\n'+link,encoding='utf-8')
+                print("Read-only video render passed; no posts created"); return
             vid=upload(video,org)
         else:
             if not publish: print("Read-only image render passed; no posts created"); return
