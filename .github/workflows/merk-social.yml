@@ -35,6 +35,9 @@ jobs:
       PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
       - name: Install FFmpeg and neural female voice
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
@@ -43,7 +46,11 @@ jobs:
           fi
           sudo apt-get update
           sudo apt-get install -y espeak-ng libsndfile1
+          python3 --version
+          python3 -m pip install --upgrade pip
+          python3 -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python3 -m pip install 'kokoro==0.9.4' soundfile
+          python3 -m pip check
           python3 -c "from kokoro import KPipeline; import soundfile"
           ffmpeg -version
       - name: Configure publishing history identity
