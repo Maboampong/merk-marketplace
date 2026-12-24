@@ -100,11 +100,11 @@ def render_video(image, video, title, seed):
     with wave.open(str(voice),'rb') as w:
         duration=max(8, math.ceil(w.getnframes()/w.getframerate()+1.2))
     make_music(music,seed,duration)
-    subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-i',str(music),'-i',str(voice),'-filter_complex','[1:a]aresample=48000,volume=0.08[m];[2:a]aresample=48000,volume=1,afade=t=in:d=0.025,adelay=400:all=1,apad[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.75:level=0[a]','-map','0:v','-map','[a]','-vf','pad=1080:1920:0:420:color=0x11191f','-t',str(duration),'-r','25','-c:v','libx264','-preset','fast','-profile:v','high','-level:v','4.1','-threads','2','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-movflags','+faststart',str(video)],check=True,timeout=120)
+    subprocess.run(['ffmpeg','-v','error','-loop','1','-framerate','25','-i',str(image),'-i',str(music),'-i',str(voice),'-filter_complex','[1:a]aresample=48000,volume=0.08[m];[2:a]aresample=48000,volume=1,afade=t=in:d=0.025,adelay=400:all=1,apad[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.75:level=0[a]','-map','0:v:0','-map','[a]','-vf','pad=1080:1920:0:420:color=0x11191f,scale=1080:1920:in_range=auto:out_range=tv,format=yuv420p,setsar=1,setparams=range=limited','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-t',str(duration),'-r','25','-c:v','libx264','-preset','fast','-profile:v','high','-level:v','4.1','-threads','2','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-movflags','+faststart',str(video)],check=True,timeout=120)
     probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(video)]))
     streams=probe['streams']
     if not any(x.get('codec_name')=='h264' and x.get('pix_fmt')=='yuv420p' for x in streams) or not any(x.get('codec_name')=='aac' for x in streams):
-        raise RuntimeError('Video compatibility check failed')
+        raise RuntimeError('Video compatibility check failed: '+json.dumps([{k:x.get(k) for k in ('codec_type','codec_name','pix_fmt','color_range','width','height','duration')} for x in streams]))
     subprocess.run(['ffmpeg','-v','error','-xerror','-i',str(video),'-f','null','-'],check=True,timeout=120)
     print('Narrated video generated:',duration,'seconds')
 
