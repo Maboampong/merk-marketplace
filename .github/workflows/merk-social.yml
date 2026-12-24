@@ -29,16 +29,17 @@ jobs:
       MERK_SLOT: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 15 * * *' && 'evening' || 'morning') || inputs.slot }}
       PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install FFmpeg and neural female voice
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
-          python3 -m pip install 'piper-tts==1.3.0'
+          python3 -m pip install 'piper-tts==1.3.0' 'num2words==0.5.14'
           mkdir -p /tmp/merk-voice
           python3 -m piper.download_voices en_US-amy-medium --download-dir /tmp/merk-voice
+          python3 -c "from num2words import num2words; import piper; print(num2words(1406900, lang='en'))"
           ffmpeg -version
       - name: Configure publishing history identity
         run: |
