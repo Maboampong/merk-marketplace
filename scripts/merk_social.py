@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from urllib.error import HTTPError, URLError
 from html.parser import HTMLParser
 import xml.etree.ElementTree as ET
+import math, random, wave, array, hashlib
 
 STATE_REF="refs/heads/merk-social-state"
 def git(*args, input=None):
@@ -56,6 +57,41 @@ def upload(path,org):
     r=json.loads(request('https://uploads.buffer.com/uploads',b,{'Authorization':'Bearer '+KEY,'Tus-Resumable':'1.0.0','Content-Type':'application/offset+octet-stream','Upload-Length':str(len(b)),'Upload-Metadata':f'filename {enc(path.name)},organizationId {enc(org)}'}))
     if r.get('status')!='ready': raise RuntimeError('Asset not ready')
     return r['id']
+def make_music(path, seed, duration=8):
+    """Original synthesized instrumental loop; no external recordings or downloads."""
+    rng=random.Random(int(hashlib.sha256(seed.encode()).hexdigest()[:16],16))
+    rate=24000; beat=60/rng.choice([105,112,120]); root=rng.choice([48,50,53,55]); notes=rng.choice([(0,3,7,10),(0,5,7,12),(0,4,7,9)])
+    samples=array.array('h')
+    for i in range(int(rate*duration)):
+        t=i/rate; b=int(t/beat); phase=t%beat; half=t%(beat/2); quarter=t%(beat/4)
+        kick=0.22*math.sin(2*math.pi*(48*phase+2*(1-math.exp(-35*phase))))*math.exp(-18*phase)
+        hat=0.045*rng.uniform(-1,1)*math.exp(-65*quarter)
+        clap=0.09*rng.uniform(-1,1)*math.exp(-25*phase) if b%2 else 0
+        bass=0.15*math.sin(2*math.pi*440*2**((root-12+notes[(b//4)%4]-69)/12)*t)*math.exp(-5*phase)
+        f=440*2**((root+12+notes[int(t/(beat/2))%4]-69)/12)
+        pluck=0.09*(math.sin(2*math.pi*f*half)+0.25*math.sin(4*math.pi*f*half))*math.exp(-12*half)
+        fade=min(1,t/0.03,(duration-t)/0.35)
+        samples.append(int(32767*fade*(kick+hat+clap+bass+pluck)))
+    with wave.open(str(path),'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(samples.tobytes())
+
+def narration_text(title):
+    title = re.sub(r'\s*[|–—-]\s*MERK Marketplace(?: Ghana)?\s*$', '', title, flags=re.I)
+    title = re.sub(r'(?:GH[₵¢]|GHS)\s*([0-9][0-9,]*(?:\.[0-9]+)?)', lambda m: m.group(1).replace(',', '') + ' Ghana cedis', title, flags=re.I)
+    title = ' '.join(title.split())[:240]
+    return title.rstrip(' .') + '. Discover this listing on MERK Marketplace. Contact the seller directly to confirm availability.'
+
+def render_video(image, video, title, seed):
+    d=video.parent; voice=d/'voice.wav'; music=d/'music.wav'
+    model=Path(os.environ.get('MERK_VOICE_MODEL','/tmp/merk-voice/en_US-amy-medium.onnx'))
+    if not model.is_file(): raise RuntimeError('Neural voice model missing')
+    subprocess.run(['piper','--model',str(model),'--output_file',str(voice)], input=narration_text(title).encode('utf-8'),check=True,timeout=90)
+    with wave.open(str(voice),'rb') as w:
+        duration=max(8, math.ceil(w.getnframes()/w.getframerate()+1.2))
+    make_music(music,seed,duration)
+    subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-i',str(music),'-i',str(voice),'-filter_complex','[1:a]volume=0.20[m];[2:a]adelay=400:all=1,apad[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9[a]','-map','0:v','-map','[a]','-vf','pad=1080:1920:0:420:color=0x11191f','-t',str(duration),'-r','25','-c:v','libx264','-preset','fast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-ar','48000','-ac','2','-movflags','+faststart',str(video)],check=True,timeout=120)
+    print('Narrated video generated:',duration,'seconds')
+
 def main():
     if not KEY: raise RuntimeError('Missing BUFFER_API_KEY')
     orgs=gql('query { account { organizations { id } } }')['account']['organizations']
@@ -165,22 +201,24 @@ def publish_one(service,cid,due,marker,candidates,org,publish):
     link=BASE+'/?listing='+chosen
     print('Selected:',title[:150],link)
     print('Verified downloadable image:',urlsplit(photo).hostname,len(image_bytes),'bytes')
-    if not publish: print('Read-only metadata and image download test passed; no posts created'); return
     with tempfile.TemporaryDirectory() as d:
         d=Path(d); raw=d/'source'; raw.write_bytes(image_bytes); image=d/'product.jpg'; video=d/'product.mp4'
         if not shutil.which('ffmpeg'): raise RuntimeError('FFmpeg missing')
         subprocess.run(['ffmpeg','-v','error','-i',str(raw),'-vf','scale=1080:1080:force_original_aspect_ratio=decrease,pad=1080:1080:(ow-iw)/2:(oh-ih)/2:color=0x11191f','-frames:v','1',str(image)],check=True,timeout=30)
         asset=None; vid=None
-        if service=='tiktok':
-            subprocess.run(['ffmpeg','-v','error','-loop','1','-i',str(image),'-vf','pad=1080:1920:0:420:color=0x11191f','-t','8','-r','25','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',str(video)],check=True,timeout=60)
+        if service in ('instagram','tiktok'):
+            render_video(image,video,title,chosen+service+marker)
+            if not publish: print("Read-only video render passed; no posts created"); return
             vid=upload(video,org)
-        else: asset=upload(image,org)
+        else:
+            if not publish: print("Read-only image render passed; no posts created"); return
+            asset=upload(image,org)
         text=f'{title[:180]}\nDiscover this listing on MERK Marketplace. Contact the seller directly to confirm availability.\n{link}\n#MERKMarketplace #BuyAndSellGhana\n{marker}'
         if service=='facebook' and due.weekday()==4: text+='\nFollow our daily deals: '+WA
         if due<=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5):
             print(service,'slot too close; will retry next run'); return
-        kind='video' if service=='tiktok' else 'image'; aid=vid if kind=='video' else asset
-        metadata={'facebook':'{facebook:{type:post}}','instagram':'{instagram:{type:post,shouldShareToFeed:true}}','tiktok':'{tiktok:{isBrandOrganic:true}}'}[service]
+        kind='video' if service in ('instagram','tiktok') else 'image'; aid=vid if kind=='video' else asset
+        metadata={'facebook':'{facebook:{type:post}}','instagram':'{instagram:{type:reel,shouldShareToFeed:true}}','tiktok':'{tiktok:{isBrandOrganic:true}}'}[service]
         q='mutation { createPost(input:{text:'+lit(text)+',channelId:'+lit(cid)+',schedulingType:automatic,mode:customScheduled,dueAt:'+lit(due.isoformat())+',metadata:'+metadata+',assets:[{'+kind+':{id:'+lit(aid)+'}}]}) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }'
         r=gql(q)['createPost']
         if not r.get('post'): raise RuntimeError('Post rejected: '+str(r)[:500])
