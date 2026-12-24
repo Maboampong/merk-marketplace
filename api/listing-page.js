@@ -1,9 +1,11 @@
 import {canonicalCategory} from '../src/lib/categoryAliases.js';
 import {browsePath,regions} from './browse.js';
+import {unpack} from '../src/lib/listingQuality.js';
 const base='https://www.merkmarketplace.com';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export default async function handler(req,res,env=process.env){
  res.setHeader('Cache-Control','no-store');
+ if(req.method&&!['GET','HEAD'].includes(req.method)){res.setHeader('Allow','GET, HEAD');return res.status(405).end();}
  const id=typeof req.query.listing==='string'?req.query.listing:'';
  // Defensive fallback if the legacy rewrite is bypassed. Preserve listing routes.
  if(!Object.hasOwn(req.query,'listing') && req.query.page==='explore'){
@@ -29,9 +31,12 @@ export default async function handler(req,res,env=process.env){
  // Keep alternate share URLs out of the index without breaking social previews.
  const privateRoute=Boolean(req.query.panel||req.query.tab||['account','messages'].includes(req.query.page));
  const indexable=Boolean(row&&!social&&!privateRoute);
+ // Never emit homepage structured data on listing or excluded routes.
+ html=html.replace(/<script type="application\/ld\+json">[^]*?<\/script>/gi,'');
  if(indexable&&Object.keys(req.query).length===1)res.setHeader('Cache-Control','public, s-maxage=60');
+ const details=unpack(row?.description||'');
  const title=row?`${row.title} in ${row.city||row.region||'Ghana'} | MERK`:status===404?'Listing unavailable | MERK':'MERK Marketplace Ghana | Buy & Sell Online for Free';
- const desc=row?[row.title, row.city||row.region, row.condition?.replaceAll('_',' '), `GH₵ ${row.price}`, row.description].filter(Boolean).join(' · ').replace(/\s+/g,' ').slice(0,155):'Buy and sell across Ghana on MERK Marketplace.';
+ const desc=row?[row.title, row.city||row.region, row.condition?.replaceAll('_',' '), `GH₵ ${row.price}`, details.body].filter(Boolean).join(' · ').replace(/\s+/g,' ').slice(0,155):'Buy and sell across Ghana on MERK Marketplace.';
  html=html.replace(/<title>[^]*?<\/title>/i,()=>`<title>${esc(title)}</title>`).replace(/<link rel="canonical"[^>]*>/i,()=>`<link rel="canonical" href="${esc(canonical)}"/>`).replace(/<meta name="robots"[^>]*>/i,()=>`<meta name="robots" content="${indexable?'index, follow':'noindex, follow'}"/>`);
  for(const [attr,name,value] of [['name','description',desc],['property','og:title',title],['property','og:description',desc],['property','og:url',row&&social?base+'/share/'+encodeURIComponent(row.id):canonical],['name','twitter:title',title],['name','twitter:description',desc]])html=html.replace(new RegExp(`<meta ${attr}="${name}"[^>]*>`,'i'),()=>`<meta ${attr}="${name}" content="${esc(value)}"/>`);
  // Remove homepage image metadata (including its incorrect fixed dimensions).
@@ -43,8 +48,8 @@ export default async function handler(req,res,env=process.env){
    const socialTitle=`${row.title} – GH₵ ${Number(row.price).toLocaleString('en-GH')}`;
    const socialDesc=[row.city,row.region,row.condition?.replaceAll('_',' '),`${row.listing_images?.length||0} photos`,'View listing on MERK Marketplace'].filter(Boolean).join(' · ');
    for(const [attr,name,value] of [['property','og:title',socialTitle],['property','og:description',socialDesc],['name','twitter:title',socialTitle],['name','twitter:description',socialDesc],['name','twitter:card',photo?'summary_large_image':'summary']])html=html.replace(new RegExp(`<meta ${attr}="${name}"[^>]*>`,'i'),()=>`<meta ${attr}="${name}" content="${esc(value)}"/>`);
-   if(!social && photo && Number.isFinite(Number(row.price)) && Number(row.price)>0 && row.price!=null){
-    const product={"@context":"https://schema.org","@type":"Product",name:row.title,description:row.description||row.title,image:[photo],url:canonical,offers:{"@type":"Offer",url:canonical,price:Number(row.price),priceCurrency:row.currency||'GHS',availability:"https://schema.org/InStock"}};
+   if(indexable && photo && Number.isFinite(Number(row.price)) && Number(row.price)>0 && row.price!=null){
+    const product={"@context":"https://schema.org","@type":"Product",name:row.title,description:details.body||row.title,image:[photo],url:canonical,offers:{"@type":"Offer",url:canonical,price:Number(row.price),priceCurrency:row.currency||'GHS',availability:"https://schema.org/InStock"}};
     const condition={brand_new:'NewCondition',like_new:'UsedCondition',used:'UsedCondition',refurbished:'RefurbishedCondition'}[row.condition];
     if(condition)product.offers.itemCondition='https://schema.org/'+condition;
     html=html.replace('</head>',()=>`<script type="application/ld+json">${JSON.stringify(product).replace(/</g,'\\u003c')}</script></head>`);
@@ -54,7 +59,7 @@ export default async function handler(req,res,env=process.env){
  }
  if(row&&social)html=html.replace('</head>',()=>`<script>history.replaceState(null,'',${JSON.stringify('/?listing='+encodeURIComponent(row.id))});</script></head>`);
  if(!row)html=html.replace(/<div id="root">[^]*?<\/div>/,'<div id="root"></div>');
- if(row)html=html.replace(/<div id="root">[^]*?<\/div>/,()=>`<div id="root"><main><h1>${esc(row.title)}</h1><p>${esc(row.description)}</p><p>${esc(row.city||'')} ${esc(row.region||'')}</p><p>GH₵ ${esc(row.price)}</p><p>${esc((row.condition||'').replaceAll('_',' '))}</p><p>Contact the seller directly to confirm availability, inspect the item and agree on payment. MERK does not process payments.</p><p><a href="/guides/safe-payments.html">Safe buying advice</a></p><a href="/">Browse MERK Marketplace</a> · <a href="/browse">Browse categories and regions</a></main></div>`);
+ if(row)html=html.replace(/<div id="root">[^]*?<\/div>/,()=>`<div id="root"><main><h1>${esc(row.title)}</h1><p>${esc(details.body)}</p>${Object.keys(details.details).length?`<h2>Item specifications</h2><dl>${Object.entries(details.details).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:''}<p>${esc(row.city||'')} ${esc(row.region||'')}</p><p>GH₵ ${esc(row.price)}</p><p>${esc((row.condition||'').replaceAll('_',' '))}</p><p>Contact the seller directly to confirm availability, inspect the item and agree on payment. MERK does not process payments.</p><p><a href="/guides/safe-payments.html">Safe buying advice</a></p><a href="/">Browse MERK Marketplace</a> · <a href="/browse">Browse categories and regions</a></main></div>`);
  if(privateRoute||status!==200||social){html=html.replace(/<script defer src="\/merk-adsense\.js"><\/script>/gi,'');} if(privateRoute){html=html.replace(/<meta\s+name="google-adsense-account"[^>]*>/gi,'');} if(!indexable)res.setHeader('X-Robots-Tag',privateRoute?'noindex, nofollow':'noindex, follow');res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(status).send(html);
  }catch(e){return res.status(503).send('Marketplace temporarily unavailable. Please retry.');}
 }

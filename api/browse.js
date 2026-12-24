@@ -5,6 +5,7 @@ export const regions=['Ahafo','Ashanti','Bono','Bono East','Central','Eastern','
 export const browsePath=(kind,value)=>'/browse/'+kind+'/'+encodeURIComponent(value);
 export default async function handler(req,res,env=process.env){
  try{
+ if(req.method&&!['GET','HEAD'].includes(req.method)){res.setHeader('Allow','GET, HEAD');return res.status(405).end();}
  const kind=req.query.kind||'', value=req.query.value||'';
  if(kind && !['region','category'].includes(kind) || typeof value!=='string' || value.length>150 || (kind==='region'&&!regions.includes(value)))return res.status(404).send('Page not found');
  if(kind==='category'&&canonicalCategory(value)!==value){res.setHeader('Location',base+browsePath(kind,canonicalCategory(value)));return res.status(308).end();}
