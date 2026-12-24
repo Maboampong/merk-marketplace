@@ -22,9 +22,11 @@ jobs:
           sudo apt-get install -y espeak-ng libsndfile1
           python3 --version
           python3 -m pip install --upgrade pip
-          python3 -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          python3 -m pip install 'kokoro==0.9.4' soundfile
+          python3 -m pip install 'torch==2.7.1' --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install 'kokoro==0.9.4' 'spacy>=3.8,<3.9' soundfile
+          python3 -m spacy download en_core_web_sm
           python3 -m pip check
+          python3 -c "import torch, spacy; assert callable(torch.jit.script); spacy.load('en_core_web_sm'); print('PyTorch and spaCy verified:', torch.__version__, spacy.__version__)"
           python3 -c "from kokoro import KPipeline; import soundfile"
           ffmpeg -version
       - name: Generate voice samples without Buffer
