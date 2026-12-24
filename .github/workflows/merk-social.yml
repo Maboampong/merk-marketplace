@@ -30,12 +30,15 @@ jobs:
       PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install FFmpeg if missing
+      - name: Install FFmpeg and neural female voice
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
+          python3 -m pip install 'piper-tts==1.3.0'
+          mkdir -p /tmp/merk-voice
+          python3 -m piper.download_voices en_US-amy-medium --download-dir /tmp/merk-voice
           ffmpeg -version
       - name: Configure publishing history identity
         run: |
