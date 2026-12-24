@@ -6,6 +6,10 @@ on:
         description: 'Create scheduled posts (false = read-only test)'
         type: boolean
         default: false
+      repair_ids:
+        description: "Optional scheduled Buffer post IDs (comma separated); preview only"
+        type: string
+        default: ""
       slot:
         description: 'Advertising round (manual runs)'
         type: choice
@@ -23,25 +27,43 @@ jobs:
   marketing:
     if: github.event_name == 'workflow_dispatch' || vars.MERK_SOCIAL_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     env:
       BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
       MERK_SLOT: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 15 * * *' && 'evening' || 'morning') || inputs.slot }}
+      MERK_REPAIR_IDS: ${{ inputs.repair_ids }}
       PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
       - name: Install FFmpeg and neural female voice
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
-          python3 -m pip install 'piper-tts==1.3.0' 'num2words==0.5.14'
-          mkdir -p /tmp/merk-voice
-          python3 -m piper.download_voices en_US-amy-medium --download-dir /tmp/merk-voice
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng libsndfile1
+          python3 --version
+          python3 -m pip install --upgrade pip
+          python3 -m pip install 'torch==2.7.1' --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install 'kokoro==0.9.4' 'spacy>=3.8,<3.9' soundfile
+          python3 -m spacy download en_core_web_sm
+          python3 -m pip check
+          python3 -c "import torch, spacy; assert callable(torch.jit.script); spacy.load('en_core_web_sm'); print('PyTorch and spaCy verified:', torch.__version__, spacy.__version__)"
+          python3 -c "from kokoro import KPipeline; import soundfile"
           ffmpeg -version
       - name: Configure publishing history identity
         run: |
           git config user.name "MERK Social Bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - run: python3 scripts/merk_social.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MERK-video-previews
+          path: merk-previews/
+          if-no-files-found: ignore
+          retention-days: 2
