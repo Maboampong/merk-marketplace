@@ -6,6 +6,10 @@ on:
         description: 'Create scheduled posts (false = read-only test)'
         type: boolean
         default: false
+      repair_queue:
+        description: 'Preview the four identified scheduled videos (no publishing)'
+        type: boolean
+        default: false
       repair_ids:
         description: "Optional scheduled Buffer post IDs (comma separated); preview only"
         type: string
@@ -31,6 +35,7 @@ jobs:
     env:
       BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
       MERK_SLOT: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 15 * * *' && 'evening' || 'morning') || inputs.slot }}
+      MERK_REPAIR_QUEUE: ${{ inputs.repair_queue }}
       MERK_REPAIR_IDS: ${{ inputs.repair_ids }}
       PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
     steps:
@@ -65,5 +70,5 @@ jobs:
         with:
           name: MERK-video-previews
           path: merk-previews/
-          if-no-files-found: ignore
+          if-no-files-found: ${{ (inputs.repair_queue || inputs.repair_ids != '') && 'error' || 'ignore' }}
           retention-days: 2
