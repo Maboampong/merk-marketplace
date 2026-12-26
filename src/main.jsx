@@ -153,11 +153,10 @@ function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloa
       if(f.get('policy_confirmation')!=='on') throw new Error('Confirm the listing rules before submitting.');
       const categoryId=f.get('category_id');
       const title=String(f.get('title')||'').trim();
-      const description=pack(qualityBody,qualityDetails,categories.find(c=>c.id===categoryId)?.name||'',photos.length,!installedApp);
+      const description=pack(qualityBody,qualityDetails,categories.find(c=>c.id===categoryId)?.name||'',photos.length);
       if(title.length<5||title.length>120) throw new Error('Enter a title of 5–120 characters.');
       if(!f.get('region')||!String(f.get('city')||'').trim()) throw new Error('Choose a region and enter your city.');
       if(f.get('price')===''||!Number.isFinite(parseAmount(f.get('price')))||parseAmount(f.get('price'))<0) throw new Error('Enter a valid nonnegative price.');
-      if(installedApp&&description.length<20) throw new Error('Please write at least 20 characters in the description.');
       if(!categories.some(c=>c.id===categoryId)) throw new Error('Please choose a category. If none appear, retry loading categories.');
       if(photos.length>10) throw new Error('You can upload up to 10 photographs.');
       for(const file of photos) {
@@ -211,7 +210,7 @@ function ListingModal({onClose,onCreated,onNotice,categories,categoryError,reloa
       <label>Region:<select name="region" required defaultValue=""><option value="" disabled>Choose region</option>{regions.map(r=><option key={r}>{r}</option>)}</select></label>
       <label>City or town:<input name="city" required placeholder="e.g. Accra"/></label>
     </div>
-    {qualityCategory&&<ListingQuality category={categories.find(c=>c.id===qualityCategory)?.name||''} details={qualityDetails} setDetails={setQualityDetails} body={qualityBody} setBody={setQualityBody} webCreation={!installedApp}/>}
+    {qualityCategory&&<ListingQuality category={categories.find(c=>c.id===qualityCategory)?.name||''} details={qualityDetails} setDetails={setQualityDetails} body={qualityBody} setBody={setQualityBody}/>}
     <label>Area or neighbourhood (optional):<input name="area" placeholder="e.g. Madina"/></label>
     <section className="photo-picker" aria-label="Product photographs">
       <span><Camera size={17}/> Product photographs (up to 10)</span>
