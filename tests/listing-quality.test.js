@@ -7,3 +7,5 @@ import {specificationOptions} from '../src/lib/specificationOptions.js';
 import {catalog} from '../src/lib/listingCatalog.js';
 test('all catalog types have valid predefined options or no optional section',()=>{for(const [category,entry] of Object.entries(catalog))for(const type of entry[1])for(const [key,values] of Object.entries(specificationOptions(category,type))){assert.ok(values.length);assert.ok(!/specifications/i.test(key));}});
 test('generic free text is not persisted',()=>{const result=unpack(pack(body,{...details,'Size or specifications':'ram',RAM:'fake'},'Laptops',1));assert.equal(result.details.RAM,undefined);assert.equal(result.details['Size or specifications'],undefined);});
+
+test('website creation accepts empty and short descriptions and enforces 850 words',()=>{for(const text of ['', 'Good laptop', Array(850).fill('word').join(' ')])assert.equal(unpack(pack(text,details,'Laptops',1,true)).body,text);assert.throws(()=>pack(Array(851).fill('word').join(' '),details,'Laptops',1,true),/850/);assert.throws(()=>pack('',details,'Laptops',1,false),/25/);assert.throws(()=>pack('',details,'Laptops',0,true),/photograph/);});
