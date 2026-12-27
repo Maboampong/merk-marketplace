@@ -3,6 +3,11 @@ import {browsePath,regions} from './browse.js';
 import {unpack} from '../src/lib/listingQuality.js';
 const base='https://www.merkmarketplace.com';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Standalone error document: no SPA hydration, ads, analytics or external assets.
+const unavailableHtml=`<!doctype html>
+<html lang="en-GH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, follow"><meta name="theme-color" content="#101820"><title>Listing unavailable | MERK</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#101820;font:16px/1.6 system-ui,sans-serif}header{background:#101820;padding:20px 24px}header a{color:white;font-weight:800;text-decoration:none;font-size:22px}header span{color:#e4b73c}main{max-width:620px;margin:0 auto;padding:clamp(48px,12vh,120px) 24px;text-align:center}h1{font-size:clamp(26px,5vw,36px);line-height:1.2}p{color:#505b65}.symbol{display:grid;place-items:center;margin:auto;width:76px;height:76px;border-radius:50%;background:#f1f3f5}.home{display:inline-block;background:#101820;color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:600;margin:16px 0}.browse{display:block;color:#705600}a:focus-visible{outline:3px solid #b98c15;outline-offset:4px}
+</style></head><body><header><a href="/" aria-label="MERK home">MERK<span>.</span></a></header><main><div class="symbol" aria-hidden="true"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg></div><h1>Listing no longer available</h1><p>This listing may have been sold, removed or is no longer available on MERK Marketplace.</p><p>Discover other listings from sellers across Ghana.</p><a class="home" href="/">Back to Home</a><a class="browse" href="/browse">Browse other listings</a></main></body></html>`;
 export default async function handler(req,res,env=process.env){
  res.setHeader('Cache-Control','no-store');
  if(req.method&&!['GET','HEAD'].includes(req.method)){res.setHeader('Allow','GET, HEAD');return res.status(405).end();}
@@ -15,7 +20,6 @@ export default async function handler(req,res,env=process.env){
  const host=String(req.headers.host||'');
  const origin=host==='www.merkmarketplace.com'||host==='merkmarketplace.com'?`https://${host}`:env.VERCEL_URL?`https://${env.VERCEL_URL}`:base;
  try{
- const template=await (req.getTemplate ? req.getTemplate() : fetch(origin+'/index.html',{signal:AbortSignal.timeout(8000)}));if(!template.ok)throw Error('HTML unavailable');let html=await template.text();
  let status=200, row=null;
  if(Object.hasOwn(req.query,'listing')){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))status=404;else{
  const key=env.VITE_SUPABASE_ANON_KEY||env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -23,6 +27,8 @@ export default async function handler(req,res,env=process.env){
  const url=new URL('/rest/v1/listings',env.VITE_SUPABASE_URL);url.searchParams.set('select','id,title,description,price,currency,city,region,condition,listing_images(storage_path,sort_order)');url.searchParams.set('id','eq.'+id);url.searchParams.set('status','eq.active');
  const r=await fetch(url,{headers:{apikey:key},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Database unavailable');const rows=await r.json();if(!Array.isArray(rows))throw Error('Invalid database response');row=rows[0];if(!row)status=404;
  }}
+ if(status===404){res.setHeader('X-Robots-Tag','noindex, follow');res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(404).send(unavailableHtml);}
+ const template=await (req.getTemplate ? req.getTemplate() : fetch(origin+'/index.html',{signal:AbortSignal.timeout(8000)}));if(!template.ok)throw Error('HTML unavailable');let html=await template.text();
  const social=req.query.social==='1';
  const filteredSearch=!id&&req.query.page==='search'&&!req.query.q;
  const cat=typeof req.query.category==='string'&&req.query.category!=='All categories'?canonicalCategory(req.query.category):'';
