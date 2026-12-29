@@ -108,6 +108,17 @@ def render_video(image, video, title, seed):
     subprocess.run(['ffmpeg','-v','error','-xerror','-i',str(video),'-f','null','-'],check=True,timeout=120)
     print('Narrated video generated:',duration,'seconds')
 
+def rotation_candidates(ids, history, queued, now):
+    """Unseen first; then oldest promotion after seven days. Legacy history gets a conservative grace period."""
+    fresh=[i for i in ids if i not in history and i not in queued]
+    repeat=[]
+    for i in ids:
+        if i in queued or i not in history: continue
+        try: stamp=dt.datetime.fromisoformat(history[i]['last_at'])
+        except (KeyError, ValueError, TypeError): continue
+        if now-stamp >= dt.timedelta(days=7): repeat.append((stamp,i))
+    return fresh or [i for _,i in sorted(repeat)]
+
 def main():
     if not KEY: raise RuntimeError('Missing BUFFER_API_KEY')
     orgs=gql('query { account { organizations { id } } }')['account']['organizations']
@@ -146,7 +157,10 @@ def main():
     publish=os.environ.get('PUBLISH','false').lower()=='true'
     state,parent=load_state()
     times={'morning':{'facebook':(8,0),'instagram':(9,0),'tiktok':(12,30)},'evening':{'facebook':(17,0),'instagram':(18,0),'tiktok':(19,30)}}
-    seen={}; queues={}
+    seen={}; queues={}; queued={}
+    for cid in CHANNELS.values():
+        for record in state.get(cid,{}).values():
+            record.setdefault("last_at",now.isoformat())
     for status in ('scheduled','sent'):
         p=gql('query { posts(input:{organizationId:'+lit(org)+',filter:{status:['+status+'],channelIds:'+lit(list(CHANNELS.values()))+'}}) { edges { node { id text channelId } } pageInfo { hasNextPage } } }')['posts']
         if status=='scheduled' and p['pageInfo']['hasNextPage']: raise RuntimeError('Queue too large to verify safely')
@@ -154,7 +168,8 @@ def main():
             n=e['node']; cid=n['channelId']; text=n.get('text') or ''; seen.setdefault(cid,[]).append(text)
             if status=='scheduled': queues[cid]=queues.get(cid,0)+1
             for i in re.findall(r'\?listing=([0-9a-f-]{36})',text):
-                state.setdefault(cid,{}).setdefault(i,{'post':n['id'],'status':status})
+                state.setdefault(cid,{}).setdefault(i,{'post':n['id'],'status':status,'last_at':now.isoformat()})
+                if status=='scheduled': queued.setdefault(cid,set()).add(i)
     if publish: parent=save_state(state,parent)
     def next_due(service,cid):
         for offset in range(3):
@@ -178,11 +193,12 @@ def main():
     # Independent channel history; process one item per channel per run.
     failures=[]
     for service,cid,due,marker in targets:
-        candidates=[i for i in ids if i not in state.get(cid,{})]
-        if not candidates: print(service,'all discovered listings already scheduled'); continue
+        candidates=rotation_candidates(ids,state.get(cid,{}),queued.get(cid,set()),now)
+        if not candidates: print(service,'no listings eligible yet (queue or seven-day cooldown)'); continue
         # Rotate unsuccessful candidates by day, but prefer a stable backlog order.
         cursor=state.get('_cursor',{}).get(cid,'')
-        candidates=[i for i in candidates if i>cursor]+[i for i in candidates if i<=cursor]
+        if candidates[0] not in state.get(cid,{}):
+            candidates=[i for i in candidates if i>cursor]+[i for i in candidates if i<=cursor]
         print('Planned:',service,due.isoformat(), 'remaining:',len(candidates))
         try:
             result=publish_one(service,cid,due,marker,candidates,org,publish)
@@ -190,7 +206,7 @@ def main():
             print(service,"failed:",str(e)[:300]); failures.append(service); continue
         if result and publish:
             chosen,post=result
-            state.setdefault(cid,{})[chosen]={'post':post,'status':'scheduled'}
+            state.setdefault(cid,{})[chosen]={'post':post,'status':'scheduled','last_at':due.isoformat()}
             state.setdefault('_cursor',{})[cid]=chosen
             parent=save_state(state,parent)
         elif publish:
