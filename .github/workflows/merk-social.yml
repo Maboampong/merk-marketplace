@@ -6,6 +6,10 @@ on:
         description: 'Create scheduled posts (false = read-only test)'
         type: boolean
         default: false
+      caption_migrate:
+        description: 'Save existing caption markers privately (no posts created or edited)'
+        type: boolean
+        default: false
       repair_queue:
         description: 'Preview the four identified scheduled videos (no publishing)'
         type: boolean
@@ -35,6 +39,7 @@ jobs:
     env:
       BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
       MERK_SLOT: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 15 * * *' && 'evening' || 'morning') || inputs.slot }}
+      MERK_CAPTION_MIGRATE: ${{ inputs.caption_migrate }}
       MERK_REPAIR_QUEUE: ${{ inputs.repair_queue }}
       MERK_REPAIR_IDS: ${{ inputs.repair_ids }}
       PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
@@ -44,6 +49,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install FFmpeg and neural female voice
+        if: inputs.caption_migrate != true
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update
