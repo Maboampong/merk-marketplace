@@ -8,6 +8,21 @@ import xml.etree.ElementTree as ET
 import math, random, wave, array, hashlib
 
 STATE_REF="refs/heads/merk-social-state"
+MARKER_RE = re.compile(r"MERK daily (\d{4}-\d{2}-\d{2})(?: (morning|afternoon|evening))?")
+def import_rounds(state, cid, text, post_id):
+    for line in text.splitlines():
+        match = MARKER_RE.fullmatch(line.strip())
+        if match:
+            day, slot = match.groups()
+            state.setdefault('_rounds', {}).setdefault(cid, {}).setdefault(
+                'MERK daily '+day+(' '+slot if slot else ''), {'post':post_id})
+def round_taken(state, cid, marker):
+    rounds = state.get('_rounds', {}).get(cid, {})
+    return marker in rounds or marker.rsplit(' ',1)[0] in rounds
+
+def clean_caption(text):
+    return '\n'.join(line for line in text.splitlines() if not MARKER_RE.fullmatch(line.strip()))
+
 def git(*args, input=None):
     return subprocess.check_output(["git",*args],input=input).decode().strip()
 def load_state():
@@ -130,6 +145,8 @@ def main():
     print('Verified three MERK channel IDs')
     repair_ids=set(os.environ.get('MERK_REPAIR_IDS','').replace(',', ' ').split())
     repair_queue=os.environ.get('MERK_REPAIR_QUEUE','false').lower()=='true'
+    migrate=os.environ.get('MERK_CAPTION_MIGRATE','false').lower()=='true'
+    if (repair_ids or repair_queue) and migrate: raise RuntimeError('Choose migration or video preview, not both')
     if repair_ids or repair_queue:
         p=gql('query { posts(input:{organizationId:'+lit(org)+',filter:{status:[scheduled],channelIds:'+lit(list(CHANNELS.values()))+'}}) { edges { node { id text channelId } } pageInfo { hasNextPage } } }')['posts']
         if p['pageInfo']['hasNextPage']: raise RuntimeError('Queue too large to verify safely')
@@ -149,7 +166,7 @@ def main():
             if len(set(ids))!=1: raise RuntimeError('Cannot identify listing for '+pid)
             service=next(k for k,v in CHANNELS.items() if v==n['channelId'])
             publish_one(service,n['channelId'],dt.datetime.now(dt.timezone.utc),'repair',[ids[0]],org,False,preview_id=pid)
-            Path('merk-previews',service+'-'+pid+'-caption.txt').write_text(text,encoding='utf-8')
+            Path('merk-previews',service+'-'+pid+'-caption.txt').write_text(clean_caption(text),encoding='utf-8')
         return
     now=dt.datetime.now(dt.timezone.utc)
     today=now.date()
@@ -157,7 +174,7 @@ def main():
     publish=os.environ.get('PUBLISH','false').lower()=='true'
     state,parent=load_state()
     times={'morning':{'facebook':(8,0),'instagram':(9,0),'tiktok':(12,30)},'evening':{'facebook':(17,0),'instagram':(18,0),'tiktok':(19,30)}}
-    seen={}; queues={}; queued={}
+    queues={}; queued={}
     for cid in CHANNELS.values():
         for record in state.get(cid,{}).values():
             record.setdefault("last_at",now.isoformat())
@@ -165,11 +182,15 @@ def main():
         p=gql('query { posts(input:{organizationId:'+lit(org)+',filter:{status:['+status+'],channelIds:'+lit(list(CHANNELS.values()))+'}}) { edges { node { id text channelId } } pageInfo { hasNextPage } } }')['posts']
         if status=='scheduled' and p['pageInfo']['hasNextPage']: raise RuntimeError('Queue too large to verify safely')
         for e in p['edges']:
-            n=e['node']; cid=n['channelId']; text=n.get('text') or ''; seen.setdefault(cid,[]).append(text)
+            n=e['node']; cid=n['channelId']; text=n.get('text') or ''; import_rounds(state,cid,text,n['id'])
             if status=='scheduled': queues[cid]=queues.get(cid,0)+1
             for i in re.findall(r'\?listing=([0-9a-f-]{36})',text):
                 state.setdefault(cid,{}).setdefault(i,{'post':n['id'],'status':status,'last_at':now.isoformat()})
                 if status=='scheduled': queued.setdefault(cid,set()).add(i)
+    if migrate:
+        save_state(state,parent)
+        print('Caption migration saved:',sum(len(v) for v in state.get('_rounds',{}).values()),'round identifiers; no posts created or edited')
+        return
     if publish: parent=save_state(state,parent)
     def next_due(service,cid):
         for offset in range(3):
@@ -178,7 +199,7 @@ def main():
                 if offset==0 and slot=='evening' and round_name=='morning': continue
                 due=dt.datetime.combine(day,dt.time(*times[round_name][service]),dt.timezone.utc)
                 marker='MERK daily '+day.isoformat()+' '+round_name
-                if due>now+dt.timedelta(minutes=10) and not any(marker in t or 'MERK daily '+day.isoformat() in t.splitlines() for t in seen.get(cid,[])):
+                if due>now+dt.timedelta(minutes=10) and not round_taken(state,cid,marker):
                     return due,marker
         return None,None
     targets=[]
@@ -201,12 +222,17 @@ def main():
             candidates=[i for i in candidates if i>cursor]+[i for i in candidates if i<=cursor]
         print('Planned:',service,due.isoformat(), 'remaining:',len(candidates))
         try:
-            result=publish_one(service,cid,due,marker,candidates,org,publish)
+            def reserve_round():
+                nonlocal parent
+                state.setdefault('_rounds',{}).setdefault(cid,{})[marker]={'status':'pending','due':due.isoformat()}
+                parent=save_state(state,parent)
+            result=publish_one(service,cid,due,marker,candidates,org,publish,reserve=reserve_round)
         except Exception as e:
             print(service,"failed:",str(e)[:300]); failures.append(service); continue
         if result and publish:
             chosen,post=result
             state.setdefault(cid,{})[chosen]={'post':post,'status':'scheduled','last_at':due.isoformat()}
+            state.setdefault('_rounds',{}).setdefault(cid,{})[marker]={'post':post,'status':'scheduled','due':due.isoformat()}
             state.setdefault('_cursor',{})[cid]=chosen
             parent=save_state(state,parent)
         elif publish:
@@ -215,7 +241,7 @@ def main():
 
     if failures: raise RuntimeError("Publishing failed for: "+", ".join(failures))
 
-def publish_one(service,cid,due,marker,candidates,org,publish,preview_id=None):
+def publish_one(service,cid,due,marker,candidates,org,publish,preview_id=None,reserve=None):
     chosen=None; image_bytes=None; attempts=0
     for candidate in candidates[:5]:
         try:
@@ -274,13 +300,15 @@ def publish_one(service,cid,due,marker,candidates,org,publish,preview_id=None):
         else:
             if not publish: print("Read-only image render passed; no posts created"); return
             asset=upload(image,org)
-        text=f'{title[:180]}\nDiscover this listing on MERK Marketplace. Contact the seller directly to confirm availability.\n{link}\n#MERKMarketplace #BuyAndSellGhana\n{marker}'
+        text=f'{title[:180]}\nDiscover this listing on MERK Marketplace. Contact the seller directly to confirm availability.\n{link}\n#MERKMarketplace #BuyAndSellGhana'
         if service=='facebook' and due.weekday()==4: text+='\nFollow our daily deals: '+WA
         if due<=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5):
             print(service,'slot too close; will retry next run'); return
         kind='video' if service in ('facebook','instagram','tiktok') else 'image'; aid=vid if kind=='video' else asset
         metadata={'facebook':'{facebook:{type:post}}','instagram':'{instagram:{type:reel,shouldShareToFeed:true}}','tiktok':'{tiktok:{isBrandOrganic:true}}'}[service]
         q='mutation { createPost(input:{text:'+lit(text)+',channelId:'+lit(cid)+',schedulingType:automatic,mode:customScheduled,dueAt:'+lit(due.isoformat())+',metadata:'+metadata+',assets:[{'+kind+':{id:'+lit(aid)+'}}]}) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }'
+        if reserve is None: raise RuntimeError('Missing durable round reservation')
+        reserve()
         r=gql(q)['createPost']
         if not r.get('post'): raise RuntimeError('Post rejected: '+str(r)[:500])
         print(service,'scheduled',r['post']['id'])
