@@ -22,3 +22,12 @@
 .toast .merk-toast-dismiss{display:inline-grid;place-items:center;flex:none;border:0;background:transparent;color:inherit;padding:4px;min-height:28px;cursor:pointer}
 .toast{max-width:calc(100% - 24px);width:max-content}
 .toast .merk-toast-dismiss{pointer-events:auto}.merk-installed .toast{z-index:1002}
+
+/* Keep predictive search above the feed without changing the hero layout. */
+.merk-shopping-home .hero:has(.merk-suggest-menu){
+  overflow:visible;
+  z-index:6;
+}
+.merk-shopping-home .hero:has(.merk-suggest-menu) .hero-inner{
+  z-index:5;
+}
