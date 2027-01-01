@@ -32,3 +32,14 @@
 :is(html,body,#root)[data-theme="dark"] .merk-feed-card .product-title, :is(html,body,#root).dark .merk-feed-card .product-title { color:#eef1f3!important; }
 :is(html,body,#root)[data-theme="dark"] .merk-feed-card .product-info>strong, :is(html,body,#root).dark .merk-feed-card .product-info>strong { color:#f3aa36!important; }
 :is(html,body,#root)[data-theme="dark"] .merk-feed-card :is(.product-info>small,.product-bottom), :is(html,body,#root).dark .merk-feed-card :is(.product-info>small,.product-bottom) { color:#b9c2ca!important; }
+
+/* Desktop browser feed only: preserve installed app and mobile styling. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+ html:not(.merk-installed) #root .merk-masonry,
+ html:not(.merk-installed) #root .merk-masonry-column,
+ html:not(.merk-installed) #root .product-grid:has(>.merk-feed-card) { gap:18px; }
+ html:not(.merk-installed) #root .merk-feed-card {
+   box-sizing:border-box;
+   border:1.5px solid #b5822c !important;
+ }
+}
