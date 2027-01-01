@@ -11,3 +11,29 @@
 .merk-install .merk-download-link{background:#f3aa36;color:#101820;border:1px solid #f3aa36;min-height:42px;box-sizing:border-box}
 @media(max-width:760px){.merk-install.wrap{padding-block:8px}.merk-install .merk-download-link{font-size:14px}}
 .merk-installed .merk-app-nav{transition:transform .22s ease,visibility .22s}.merk-installed .merk-app-nav.merk-app-nav-hidden{transform:translateY(calc(100% + 12px));visibility:hidden;pointer-events:none}.merk-app-pull{overscroll-behavior-y:contain}.merk-pull-indicator{position:fixed;top:65px;left:50%;z-index:89;pointer-events:none;width:42px;height:42px;border-radius:50%;background:#101820;color:#f3aa36;display:grid;place-items:center;box-shadow:0 3px 12px #0004}.merk-pull-spin{animation:merk-pull-spin .7s linear infinite}@keyframes merk-pull-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.merk-installed .merk-app-nav{transition:none}.merk-pull-spin{animation:none}}
+
+/* Installed app: explicit palettes prevent inconsistent automatic darkening.
+   Browser pages, image URLs and authentication are intentionally unchanged. */
+html.merk-installed { color-scheme: only light; }
+html.merk-installed #root .merk-feed-card { background:#fff; color:#18232d; border-color:#dce2e7; }
+html.merk-installed #root .merk-feed-card .product-title { color:#17242e; }
+html.merk-installed #root .merk-feed-card .product-info>strong { color:#995900; }
+html.merk-installed #root .merk-feed-card :is(.product-info>small,.product-bottom) { color:#52616e; }
+html.merk-installed #root .merk-feed-card .merk-listing-image[data-ready=true] img { opacity:1; filter:none; }
+@media (prefers-color-scheme:dark) {
+ html.merk-installed { color-scheme:only light; background:#101820; color:#f5f8fa; }
+ html.merk-installed body { background:#101820; color:#f5f8fa; }
+ html.merk-installed #root :is(.merk-shopping-home,.merk-search-results) { background:#101820; color:#f5f8fa; }
+ html.merk-installed #root .merk-feed-card { background:#202c36!important; color:#f5f8fa!important; border-color:#354550!important; }
+ html.merk-installed #root .merk-feed-card .product-title { color:#f5f8fa!important; }
+ html.merk-installed #root .merk-feed-card .product-info>strong { color:#ffbd50!important; }
+ html.merk-installed #root .merk-feed-card :is(.product-info>small,.product-bottom) { color:#c7d2dc!important; }
+ html.merk-installed #root .merk-feed-card .product-bottom button { background:#354550; color:#fff; border-color:#526575; }
+ html.merk-installed #root .merk-feed-card .heart { background:#17242ee6; color:#fff; }
+ html.merk-installed #root .merk-feed-card .heart[aria-pressed=true] { color:#ffbd50; }
+ html.merk-installed #root .merk-feed-card :is(.product-photo,.merk-listing-image) { background:#18232d; }
+ html.merk-installed #root .merk-shopping-home .section-head h2 { color:#f5f8fa; }
+ html.merk-installed .merk-app-nav { background:#182630; border-color:#354550; }
+ html.merk-installed .merk-app-nav button { color:#e5edf3; }
+ html.merk-installed .merk-app-nav button[aria-current=page] { color:#ffbd50; }
+}
