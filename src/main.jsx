@@ -232,6 +232,16 @@ const historyKey='merk_history_v1';
 function readConsent(){try{return localStorage.getItem(consentKey)||'';}catch{return '';}}
 function readHistory(){try{const h=JSON.parse(localStorage.getItem(historyKey)||'{}');return h.expires>Date.now()?{searches:Array.isArray(h.searches)?h.searches.filter(x=>typeof x==='string').slice(0,10):[],views:Array.isArray(h.views)?h.views.filter(x=>typeof x==='string').slice(0,10):[]}:{searches:[],views:[]};}catch{return {searches:[],views:[]};}}
 function readResume(){try{const v=JSON.parse(sessionStorage.getItem('merk.resume.v1')||'null');return v?.url===location.pathname+location.search+location.hash?v:{};}catch{return {};}}
+const HOME_FEED_BATCH=64;
+const isPageReload=performance.getEntriesByType?.('navigation')?.[0]?.type==='reload' || performance.navigation?.type===1;
+if(isPageReload){
+  if('scrollRestoration' in window.history)window.history.scrollRestoration='manual';
+  window.scrollTo({top:0,left:0,behavior:'instant'});
+  window.addEventListener('pageshow',()=>{
+    window.scrollTo({top:0,left:0,behavior:'instant'});
+    if('scrollRestoration' in window.history)window.history.scrollRestoration='auto';
+  },{once:true});
+}
 function App() {
   const installedApp=useInstalledApp();
   const [desktopHero,setDesktopHero]=useState(()=>window.matchMedia('(min-width: 1001px) and (hover: hover) and (pointer: fine)').matches);
@@ -245,7 +255,7 @@ function App() {
 
   const [query,setQuery]=useState(resume.query||''),[category,setCategory]=useState(resume.category||'All categories'),[location,setLocation]=useState(resume.location||'All Ghana');
   const [expandedCats,setExpandedCats]=useState(false);
-  const [feedLimit,setFeedLimit]=useState(16);
+  const [feedLimit,setFeedLimit]=useState(HOME_FEED_BATCH);
   const [hasMoreFeed,setHasMoreFeed]=useState(true);
   const feedCursor=React.useRef(null), feedBusy=React.useRef(false);
   const [menu,setMenu]=useState(false),[listings,setListings]=useState([]),[categories,setCategories]=useState([]);
@@ -288,7 +298,7 @@ function App() {
     try {
     let request=publicSupabase.from('listings')
       .select('id,seller_id,title,description,price,currency,condition,region,city,area,created_at,categories(name),listing_images(storage_path,sort_order)')
-       .eq('status','active').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(32);
+       .eq('status','active').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(HOME_FEED_BATCH);
     const cursor=append?feedCursor.current:null;
     if(cursor)request=request.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`);
     const {data,error}=await request;
@@ -298,9 +308,9 @@ function App() {
       const image=sorted[0]?.storage_path ? listingPhotoUrl(sorted[0].storage_path) : null;
       return {...item,category:item.categories?.name||'Other',location:[item.area,item.city,item.region].filter(Boolean).join(', '),image};
     });
-    feedCursor.current=items.at(-1)||cursor;setHasMoreFeed(items.length===32);
+    feedCursor.current=items.at(-1)||cursor;setHasMoreFeed(items.length===HOME_FEED_BATCH);
     setListings(old=>append?[...old,...items.filter(item=>!old.some(p=>p.id===item.id))]:items);
-    if(append)setFeedLimit(n=>n+32);
+    if(append)setFeedLimit(n=>n+HOME_FEED_BATCH);
     } catch(error){logPublicError('listings',error);setLoadError(error.message||'Unable to load listings');} finally {feedBusy.current=false;setLoading(false);}
   }
   useEffect(()=>{
@@ -315,7 +325,7 @@ function App() {
   async function loadSaved(){if(!session){setSaved([]);return;}try{const data=await checked(supabase.from('favorites').select('listing_id').eq('user_id',session.user.id));setSaved(data.map(x=>x.listing_id));}catch(e){setNotice(e.message);}}
   useEffect(()=>{if(!session)setSaved([]);else loadSaved();},[session?.user?.id]);
   useEffect(()=>{const save=()=>{try{sessionStorage.setItem('merk.resume.v1',JSON.stringify({url:window.location.pathname+window.location.search+window.location.hash,query,category,location,listingOpen,scroll:window.scrollY}));}catch{}};save();window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',save);return()=>{window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',save);};},[query,category,location,listingOpen,account,detailId,searchCriteria]);
-  const restored=React.useRef(false);useEffect(()=>{if(!loading&&!restored.current){restored.current=true;if(resume.scroll)requestAnimationFrame(()=>window.scrollTo(0,resume.scroll));}},[loading]);
+  const restored=React.useRef(false);useEffect(()=>{if(!loading&&!restored.current){restored.current=true;if(isPageReload)requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:'instant'}));else if(resume.scroll)requestAnimationFrame(()=>window.scrollTo(0,resume.scroll));}},[loading]);
   const [reviewNotices,setReviewNotices]=useState([]);
   useEffect(()=>{let live=true;setReviewNotices([]);if(!session)return;checked(supabase.from('listing_decisions').select('listing_id,reason').eq('seller_id',session.user.id)).then(rows=>{if(live)setReviewNotices(rows||[]);}).catch(()=>{});return()=>{live=false;};},[session?.user?.id]);
   async function action(fn){if(actionBusy)return;if(!session){setAuthOpen(true);return;}setActionBusy(true);try{await fn();}catch(e){setNotice(e.message);}finally{setActionBusy(false);}}
@@ -374,7 +384,7 @@ function App() {
       <section className="list-section" id="listings"><div className="wrap"><div className="section-head"><div><div className="eyebrow dark">THE LATEST FINDS</div><h2>{category==='All categories'?'Fresh on MERK':category}</h2><p className="muted">Live listings approved for buyers across Ghana.</p></div><div className="filter merk-home-category-filter"><SlidersHorizontal size={16}/><select aria-label="Filter by category" value={category} onChange={e=>openSearch(query,e.target.value,location)}><option>All categories</option>{categories.map(c=><option key={c.id}>{c.name}</option>)}</select><ChevronDown size={14}/></div></div>
         {loadError&&<div className="auth-error" role="alert">Marketplace is temporarily unavailable. <button onClick={()=>loadListings(Boolean(feedCursor.current))}>Retry</button></div>}
         <ListingGrid items={visible.slice(0,feedLimit)} renderCard={renderCard}/>
-        {visible.length>feedLimit&&<button type="button" className="category-expand merk-feed-more" onClick={()=>setFeedLimit(n=>n+16)}>Show more listings</button>}
+        {visible.length>feedLimit&&<button type="button" className="category-expand merk-feed-more" onClick={()=>setFeedLimit(n=>n+HOME_FEED_BATCH)}>Show more listings</button>}
         {hasMoreFeed&&feedLimit>=visible.length&&!loading&&<button type="button" className="category-expand merk-feed-more" onClick={()=>loadListings(true)}>Load more listings</button>}
         {loading&&<div className="empty"><Package size={34}/><h3>Loading live listings…</h3><p>Connecting to the MERK marketplace.</p></div>}
         {!loading&&!loadError&&visible.length===0&&<div className="empty"><Package size={34}/><h3>{listings.length?"No matching listings":"No live listings yet"}</h3><p>{listings.length?"Try different search filters.":"Be one of the first sellers to publish on MERK."}</p><button className="sell" onClick={listings.length?()=>{setQuery('');setCategory('All categories');setLocation('All Ghana');}:openSell}>{listings.length?"Clear filters":"Start selling"}</button></div>}
