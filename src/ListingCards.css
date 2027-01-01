@@ -10,21 +10,25 @@
 #root .merk-feed-card .product-bottom { border-color:#18232d0d; }
 @media(max-width:760px) {
  #root .product-grid:has(>.merk-feed-card) { gap:6px; align-items:start; }
- #root .product-grid.merk-measured-grid:has(>.merk-feed-card) { grid-auto-rows:1px; row-gap:0; }
- #root .product-grid.merk-measured-grid>.merk-feed-card { grid-row-end:span var(--merk-card-span, 300); }
  #root .merk-feed-card { border-radius:7px; }
  #root .merk-feed-card .product-info { padding:8px; }
  #root .merk-feed-card .product-info h3 { min-height:0; }
  #root .merk-feed-card .product-bottom { padding-top:7px; }
  #root .merk-feed-card .product-bottom button { border-color:#18232d12; }
 }
-@media(prefers-color-scheme:dark) {
- #root .merk-feed-card { background:#151d24; color:#eef1f3; border-color:#ffffff0b; }
- #root .merk-feed-card .product-title { color:#eef1f3; }
- #root .merk-feed-card .product-photo, #root .merk-feed-card .merk-listing-image { background:#ffffff06; }
- #root .merk-feed-card .product-bottom { border-color:#ffffff0b; color:#b9c2ca; }
- #root .merk-feed-card .product-bottom button { background:#1b242c; color:#eef1f3; border-color:#ffffff10; }
- #root .merk-feed-card .product-info>small { color:#aeb8c1; }
- #root .merk-feed-card .product-info>strong { color:#f3aa36; }
-}
 @media(prefers-reduced-motion:reduce) { #root .merk-feed-card .merk-listing-image img { transition:none; } }
+
+#root .merk-masonry { display:grid; grid-template-columns:repeat(var(--merk-columns),minmax(0,1fr)); gap:12px; align-items:start; margin-bottom:16px; }
+#root .merk-masonry-column { display:flex; flex-direction:column; gap:12px; min-width:0; }
+#root .merk-masonry-column>.merk-feed-card { width:100%; }
+#root .merk-feed-card { background:#fff; color:#18232d; border-color:#18232d0d; }
+#root .merk-feed-card .product-title { color:#18232d; }
+#root .merk-feed-card .product-info>strong { color:#a66c12; }
+#root .merk-feed-card .product-info>small, #root .merk-feed-card .product-bottom { color:#626e78; }
+#root .merk-feed-card:hover { transform:none; box-shadow:none; }
+@media(max-width:760px) { #root .merk-masonry, #root .merk-masonry-column { gap:6px; } }
+/* Only follow an explicitly dark page theme, not the desktop OS preference. */
+:is(html,body,#root)[data-theme="dark"] .merk-feed-card, :is(html,body,#root).dark .merk-feed-card { background:#151d24!important; color:#eef1f3!important; border-color:#ffffff0b!important; }
+:is(html,body,#root)[data-theme="dark"] .merk-feed-card .product-title, :is(html,body,#root).dark .merk-feed-card .product-title { color:#eef1f3!important; }
+:is(html,body,#root)[data-theme="dark"] .merk-feed-card .product-info>strong, :is(html,body,#root).dark .merk-feed-card .product-info>strong { color:#f3aa36!important; }
+:is(html,body,#root)[data-theme="dark"] .merk-feed-card :is(.product-info>small,.product-bottom), :is(html,body,#root).dark .merk-feed-card :is(.product-info>small,.product-bottom) { color:#b9c2ca!important; }

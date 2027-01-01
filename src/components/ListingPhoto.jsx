@@ -32,21 +32,20 @@ export function ListingPhoto({src, alt, eager}) {
   </span>;
 }
 
-// Mobile masonry keeps DOM order, links and keyboard navigation intact.
+// Independent columns avoid shared row heights and keep existing cards mounted when appending.
+export function ListingGrid({items, renderCard}) {
+  const getCount=()=>window.matchMedia('(max-width:760px)').matches?2:window.matchMedia('(max-width:900px)').matches?3:4;
+  const [count,setCount]=useState(getCount);
+  useLayoutEffect(()=>{
+    const queries=[window.matchMedia('(max-width:760px)'),window.matchMedia('(max-width:900px)')];
+    const update=()=>setCount(getCount());
+    queries.forEach(q=>q.addEventListener('change',update));
+    update();return()=>queries.forEach(q=>q.removeEventListener('change',update));
+  },[]);
+  const columns=Array.from({length:count},()=>[]);
+  items.forEach((item,index)=>columns[index%count].push(renderCard(item,index)));
+  return <div className="merk-masonry" style={{'--merk-columns':count}}>{columns.map((cards,i)=><div className="merk-masonry-column" key={i}>{cards}</div>)}</div>;
+}
 export function ListingCard({children}) {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const card = ref.current;
-    if (!card || typeof ResizeObserver === 'undefined') return;
-    const measure = () => {
-      const span = String(Math.ceil(card.getBoundingClientRect().height) + 6);
-      if (card.style.getPropertyValue('--merk-card-span') !== span) card.style.setProperty('--merk-card-span', span);
-      card.parentElement?.classList.add('merk-measured-grid');
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(card);
-    return () => observer.disconnect();
-  }, []);
-  return <article ref={ref} className="product merk-feed-card">{children}</article>;
+  return <article className="product merk-feed-card">{children}</article>;
 }

@@ -2,7 +2,7 @@ import {canonicalCategory,uniqueCategories} from './lib/categoryAliases.js';
 import ListingQuality from './components/ListingQuality.jsx';
 import {pack} from './lib/listingQuality.js';
 import {useAccountSafety,SafetyNotice} from './components/AccountSafety.jsx';
-import {ListingPhoto, ListingCard} from './components/ListingPhoto.jsx';
+import {ListingPhoto, ListingCard, ListingGrid} from './components/ListingPhoto.jsx';
 import {listingPhotoUrl} from './lib/supabase.js';
 import {optimizeListingImage} from './lib/imageOptimize.js';
 import SeasonalDeals from './components/SeasonalDeals.jsx';
@@ -246,6 +246,8 @@ function App() {
   const [query,setQuery]=useState(resume.query||''),[category,setCategory]=useState(resume.category||'All categories'),[location,setLocation]=useState(resume.location||'All Ghana');
   const [expandedCats,setExpandedCats]=useState(false);
   const [feedLimit,setFeedLimit]=useState(16);
+  const [hasMoreFeed,setHasMoreFeed]=useState(true);
+  const feedCursor=React.useRef(null), feedBusy=React.useRef(false);
   const [menu,setMenu]=useState(false),[listings,setListings]=useState([]),[categories,setCategories]=useState([]);
   const [categoryError,setCategoryError]=useState('');
   const [notice,setNotice]=useState(''),[authOpen,setAuthState]=useState(()=>new URLSearchParams(window.location.search).get("panel")==="auth"),[listingOpen,setListingState]=useState(()=>new URLSearchParams(window.location.search).get("panel")==="sell");
@@ -279,19 +281,27 @@ function App() {
     if(!data?.length)setCategoryError('No active categories returned by the database.');
     setCategories(data||[]);
   }
-  async function loadListings() {
+  async function loadListings(append=false) {
+    if(feedBusy.current)return;
     if(!supabase) {setLoadError('MERK database connection is not configured.');setLoading(false);return;}
-    setLoading(true);setLoadError('');
-    const {data,error}=await publicSupabase.from('listings')
+    feedBusy.current=true;setLoading(true);setLoadError('');
+    try {
+    let request=publicSupabase.from('listings')
       .select('id,seller_id,title,description,price,currency,condition,region,city,area,created_at,categories(name),listing_images(storage_path,sort_order)')
-      .eq('status','active').order('created_at',{ascending:false}).limit(100);
+       .eq('status','active').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(32);
+    const cursor=append?feedCursor.current:null;
+    if(cursor)request=request.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`);
+    const {data,error}=await request;
     if(error) {logPublicError('listings',error);setLoadError(error.message);setLoading(false);return;}
     const items=(data||[]).map(item=>{
       const sorted=(item.listing_images||[]).sort((a,b)=>a.sort_order-b.sort_order);
       const image=sorted[0]?.storage_path ? listingPhotoUrl(sorted[0].storage_path) : null;
       return {...item,category:item.categories?.name||'Other',location:[item.area,item.city,item.region].filter(Boolean).join(', '),image};
     });
-    setListings(items);setLoading(false);
+    feedCursor.current=items.at(-1)||cursor;setHasMoreFeed(items.length===32);
+    setListings(old=>append?[...old,...items.filter(item=>!old.some(p=>p.id===item.id))]:items);
+    if(append)setFeedLimit(n=>n+32);
+    } catch(error){logPublicError('listings',error);setLoadError(error.message||'Unable to load listings');} finally {feedBusy.current=false;setLoading(false);}
   }
   useEffect(()=>{
     if(!supabase) {setLoading(false);setLoadError('MERK database connection is not configured.');setCategoryError('Database connection is not configured.');return;}
@@ -362,10 +372,10 @@ function App() {
       <div className="wrap merk-market-grid">
       <section className="wrap categories" id="categories"><div className="section-head"><div><div className="eyebrow dark">EXPLORE MERK</div><h2><a href="/browse">Categories</a></h2></div><a href="/browse">Browse all <ArrowRight size={16}/></a></div>{categoryError&&<p role="alert">Categories are temporarily unavailable. <button onClick={loadCategories}>Retry categories</button></p>}<div className="cat-grid">{categoryList.slice(0,expandedCats?undefined:8).map(([name,Icon])=><a className={'cat '+(category===name?'selected':'')} key={name} href={`/browse/category/${encodeURIComponent(name)}`} onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();openSearch('',name,location);}}><span className="category-art" aria-hidden="true" style={{backgroundPosition:`${((categoryArt[name]??42)%8)*100/7}% ${Math.floor((categoryArt[name]??42)/8)*100/5}%`}}/><b>{name}</b></a>)}</div>{categoryList.length>8&&<button className="category-expand" aria-expanded={expandedCats} onClick={()=>setExpandedCats(v=>!v)}>{expandedCats?"Show fewer categories":"See all categories"} <ChevronDown size={16} style={{transform:expandedCats?"rotate(180deg)":"none"}}/></button>}</section>
       <section className="list-section" id="listings"><div className="wrap"><div className="section-head"><div><div className="eyebrow dark">THE LATEST FINDS</div><h2>{category==='All categories'?'Fresh on MERK':category}</h2><p className="muted">Live listings approved for buyers across Ghana.</p></div><div className="filter merk-home-category-filter"><SlidersHorizontal size={16}/><select aria-label="Filter by category" value={category} onChange={e=>openSearch(query,e.target.value,location)}><option>All categories</option>{categories.map(c=><option key={c.id}>{c.name}</option>)}</select><ChevronDown size={14}/></div></div>
-        {loadError&&<div className="auth-error" role="alert">Marketplace is temporarily unavailable. <button onClick={loadListings}>Retry</button></div>}
-        <div className="product-grid">{visible.slice(0,feedLimit).map(renderCard)}</div>
+        {loadError&&<div className="auth-error" role="alert">Marketplace is temporarily unavailable. <button onClick={()=>loadListings(Boolean(feedCursor.current))}>Retry</button></div>}
+        <ListingGrid items={visible.slice(0,feedLimit)} renderCard={renderCard}/>
         {visible.length>feedLimit&&<button type="button" className="category-expand merk-feed-more" onClick={()=>setFeedLimit(n=>n+16)}>Show more listings</button>}
-        {visible.length>=100&&feedLimit>=visible.length&&<button type="button" className="category-expand merk-feed-more" onClick={()=>openSearch('',category,location)}>Browse all listings</button>}
+        {hasMoreFeed&&feedLimit>=visible.length&&!loading&&<button type="button" className="category-expand merk-feed-more" onClick={()=>loadListings(true)}>Load more listings</button>}
         {loading&&<div className="empty"><Package size={34}/><h3>Loading live listings…</h3><p>Connecting to the MERK marketplace.</p></div>}
         {!loading&&!loadError&&visible.length===0&&<div className="empty"><Package size={34}/><h3>{listings.length?"No matching listings":"No live listings yet"}</h3><p>{listings.length?"Try different search filters.":"Be one of the first sellers to publish on MERK."}</p><button className="sell" onClick={listings.length?()=>{setQuery('');setCategory('All categories');setLocation('All Ghana');}:openSell}>{listings.length?"Clear filters":"Start selling"}</button></div>}
       </div></section>
