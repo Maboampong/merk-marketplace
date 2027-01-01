@@ -2,7 +2,7 @@ import {canonicalCategory,uniqueCategories} from './lib/categoryAliases.js';
 import ListingQuality from './components/ListingQuality.jsx';
 import {pack} from './lib/listingQuality.js';
 import {useAccountSafety,SafetyNotice} from './components/AccountSafety.jsx';
-import {listingPhotoFallback} from './lib/supabase.js';
+import {ListingPhoto, ListingCard} from './components/ListingPhoto.jsx';
 import {listingPhotoUrl} from './lib/supabase.js';
 import {optimizeListingImage} from './lib/imageOptimize.js';
 import SeasonalDeals from './components/SeasonalDeals.jsx';
@@ -29,6 +29,7 @@ import './HomepageProtection.css';
 import './SeasonalInterface.css';
 import './DesktopHero.css';
 import './MobileCompact.css';
+import './ListingCards.css';
 import {checked} from './lib/checked.js';
 const Account = React.lazy(() => import('./pages/Account.jsx'));
 
@@ -318,7 +319,7 @@ function App() {
     if(!session) {setMenu(false);setListingOpen(true);return;}
     loadCategories();setListingOpen(true);
   }
-  const renderCard=(p,index=99)=><article className="product" key={p.id}><div className="product-photo"><a className="merk-photo-link" href={`/?listing=${encodeURIComponent(p.id)}`} aria-label={`View ${p.title}`} onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();setDetail(p);}}>{p.image?<img loading={index<4?"eager":"lazy"} decoding="async" onError={listingPhotoFallback} src={p.image} alt={p.title}/>:<span className="photo-emoji"><Package size={48}/></span>}</a><button className="heart" title="Save listing" disabled={actionBusy} aria-pressed={saved.includes(p.id)} onClick={()=>favorite(p)}><Heart size={18} fill={saved.includes(p.id)?'currentColor':'none'}/></button></div><div className="product-info"><small>{p.category} · {conditionLabels[p.condition]||p.condition}</small><h3><a className="plain product-title" href={`/?listing=${encodeURIComponent(p.id)}`} onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();setDetail(p);}}>{p.title}</a></h3><strong>{money(p.price)}</strong><div className="product-bottom"><span><MapPin size={13}/>{p.location}</span><button title="Contact seller" disabled={actionBusy} onClick={()=>contact(p)}><MessageCircle size={17}/></button></div></div></article>;
+  const renderCard=(p,index=99)=><ListingCard key={p.id}><div className="product-photo"><a className="merk-photo-link" href={`/?listing=${encodeURIComponent(p.id)}`} aria-label={`View ${p.title}`} onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();setDetail(p);}}>{p.image?<ListingPhoto key={p.image} eager={index<4} src={p.image} alt={p.title}/>:<span className="photo-emoji"><Package size={48}/></span>}</a><button className="heart" title="Save listing" disabled={actionBusy} aria-pressed={saved.includes(p.id)} onClick={()=>favorite(p)}><Heart size={18} fill={saved.includes(p.id)?'currentColor':'none'}/></button></div><div className="product-info"><small>{p.category} · {conditionLabels[p.condition]||p.condition}</small><h3><a className="plain product-title" href={`/?listing=${encodeURIComponent(p.id)}`} onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();setDetail(p);}}>{p.title}</a></h3><strong>{money(p.price)}</strong><div className="product-bottom"><span><MapPin size={13}/>{p.location}</span><button title="Contact seller" disabled={actionBusy} onClick={()=>contact(p)}><MessageCircle size={17}/></button></div></div></ListingCard>;
   const categoryList=categories.length?uniqueCategories(categories).map(c=>[c.name,categoryIcons[c.name]||Package]):[];
   const protectHomepage = !account && !detailId && !searchCriteria;
   useEffect(() => {

@@ -1,0 +1,30 @@
+/* Public feed cards only: no changes to listing URLs or image requests. */
+#root .merk-feed-card { min-width:0; align-self:start; border:1px solid #18232d0d; box-shadow:none; overflow:hidden; border-radius:9px; }
+#root .merk-feed-card .product-photo { display:block; height:auto; background:#18232d05; }
+#root .merk-feed-card .merk-photo-link { height:auto; min-height:0; }
+#root .merk-feed-card .merk-listing-image { display:block; position:relative; width:100%; aspect-ratio:var(--merk-photo-ratio, 4/3); background:#18232d06; overflow:hidden; }
+#root .merk-feed-card .merk-listing-image img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity 180ms ease-out; }
+#root .merk-feed-card .merk-listing-image[data-ready=true] img { opacity:1; }
+#root .merk-feed-card .photo-emoji { display:grid; place-items:center; aspect-ratio:4/3; }
+#root .merk-feed-card .merk-photo-unavailable { position:absolute; inset:0; display:grid; place-items:center; font-size:12px; color:inherit; }
+#root .merk-feed-card .product-bottom { border-color:#18232d0d; }
+@media(max-width:760px) {
+ #root .product-grid:has(>.merk-feed-card) { gap:6px; align-items:start; }
+ #root .product-grid.merk-measured-grid:has(>.merk-feed-card) { grid-auto-rows:1px; row-gap:0; }
+ #root .product-grid.merk-measured-grid>.merk-feed-card { grid-row-end:span var(--merk-card-span, 300); }
+ #root .merk-feed-card { border-radius:7px; }
+ #root .merk-feed-card .product-info { padding:8px; }
+ #root .merk-feed-card .product-info h3 { min-height:0; }
+ #root .merk-feed-card .product-bottom { padding-top:7px; }
+ #root .merk-feed-card .product-bottom button { border-color:#18232d12; }
+}
+@media(prefers-color-scheme:dark) {
+ #root .merk-feed-card { background:#151d24; color:#eef1f3; border-color:#ffffff0b; }
+ #root .merk-feed-card .product-title { color:#eef1f3; }
+ #root .merk-feed-card .product-photo, #root .merk-feed-card .merk-listing-image { background:#ffffff06; }
+ #root .merk-feed-card .product-bottom { border-color:#ffffff0b; color:#b9c2ca; }
+ #root .merk-feed-card .product-bottom button { background:#1b242c; color:#eef1f3; border-color:#ffffff10; }
+ #root .merk-feed-card .product-info>small { color:#aeb8c1; }
+ #root .merk-feed-card .product-info>strong { color:#f3aa36; }
+}
+@media(prefers-reduced-motion:reduce) { #root .merk-feed-card .merk-listing-image img { transition:none; } }
