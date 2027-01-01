@@ -15,7 +15,7 @@
 /* Installed app: explicit palettes prevent inconsistent automatic darkening.
    Browser pages, image URLs and authentication are intentionally unchanged. */
 html.merk-installed { color-scheme: only light; }
-html.merk-installed #root .merk-feed-card { background:#fff; color:#18232d; border-color:#dce2e7; }
+html.merk-installed #root .merk-feed-card { background:#fff; color:#18232d; border-color:#18232d0d; }
 html.merk-installed #root .merk-feed-card .product-title { color:#17242e; }
 html.merk-installed #root .merk-feed-card .product-info>strong { color:#995900; }
 html.merk-installed #root .merk-feed-card :is(.product-info>small,.product-bottom) { color:#52616e; }
@@ -24,11 +24,11 @@ html.merk-installed #root .merk-feed-card .merk-listing-image[data-ready=true] i
  html.merk-installed { color-scheme:only light; background:#101820; color:#f5f8fa; }
  html.merk-installed body { background:#101820; color:#f5f8fa; }
  html.merk-installed #root :is(.merk-shopping-home,.merk-search-results) { background:#101820; color:#f5f8fa; }
- html.merk-installed #root .merk-feed-card { background:#202c36!important; color:#f5f8fa!important; border-color:#354550!important; }
+ html.merk-installed #root .merk-feed-card { background:#20252a!important; color:#f5f8fa!important; border-color:#ffffff0b!important; }
  html.merk-installed #root .merk-feed-card .product-title { color:#f5f8fa!important; }
  html.merk-installed #root .merk-feed-card .product-info>strong { color:#ffbd50!important; }
  html.merk-installed #root .merk-feed-card :is(.product-info>small,.product-bottom) { color:#c7d2dc!important; }
- html.merk-installed #root .merk-feed-card .product-bottom button { background:#354550; color:#fff; border-color:#526575; }
+ html.merk-installed #root .merk-feed-card .product-bottom button { background:#343a40; color:#fff; border-color:transparent; }
  html.merk-installed #root .merk-feed-card .heart { background:#17242ee6; color:#fff; }
  html.merk-installed #root .merk-feed-card .heart[aria-pressed=true] { color:#ffbd50; }
  html.merk-installed #root .merk-feed-card :is(.product-photo,.merk-listing-image) { background:#18232d; }
@@ -37,3 +37,7 @@ html.merk-installed #root .merk-feed-card .merk-listing-image[data-ready=true] i
  html.merk-installed .merk-app-nav button { color:#e5edf3; }
  html.merk-installed .merk-app-nav button[aria-current=page] { color:#ffbd50; }
 }
+
+/* Keep listing tile edges understated without changing image or text vividness. */
+html.merk-installed #root .merk-feed-card { box-shadow:none!important; }
+html.merk-installed #root .merk-feed-card .product-bottom { border-color:transparent; }
