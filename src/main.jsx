@@ -1,3 +1,5 @@
+import AuthCaptcha,{captchaSiteKey} from './components/AuthCaptcha.jsx';
+import {useAppScroll,AppRefreshIndicator} from './components/AppScroll.jsx';
 import {canonicalCategory,uniqueCategories} from './lib/categoryAliases.js';
 import ListingQuality from './components/ListingQuality.jsx';
 import {pack} from './lib/listingQuality.js';
@@ -70,20 +72,21 @@ function AuthModal({ onClose, onNotice }) {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(''), [info,setInfo]=useState('');
   const [emailRequest,setEmailRequest]=useState('');
+  const [captchaToken,setCaptchaToken]=useState(''),[captchaAttempt,setCaptchaAttempt]=useState(0);
   async function handleSubmit(e) {
-    e.preventDefault(); if(busy)return; const fields=new FormData(e.currentTarget); const identity=String(fields.get('username')??''); const password=String(fields.get('password')??''); setBusy(true); setError(''); setInfo(''); setEmailRequest('');
+    e.preventDefault(); if(busy)return; if(captchaSiteKey&&!captchaToken){setError('Complete the security verification first.');return;} const fields=new FormData(e.currentTarget); const identity=String(fields.get('username')??''); const password=String(fields.get('password')??''); setBusy(true); setError(''); setInfo(''); setEmailRequest('');
     try {
       if (!supabase) throw new Error('MERK is not connected to Supabase. Please check the website configuration.');
       if(mode==='register') {
         if(fields.get('adult_confirmation')!=='on') throw new Error('You must be 18 or older to register on MERK.');
         const phone=normalizeGhanaPhone(fields.get('contact_phone'));
         if(!name.trim()) throw new Error('Enter your full name.');
-        const {data,error:e2}=await supabase.auth.signUp({email:identity.trim().toLowerCase(),password,options:{data:{display_name:name.trim(),adult_self_declared:true,contact_phone:phone},emailRedirectTo:window.location.origin}});
+        const {data,error:e2}=await supabase.auth.signUp({email:identity.trim().toLowerCase(),password,options:{captchaToken:captchaToken||undefined,data:{display_name:name.trim(),adult_self_declared:true,contact_phone:phone},emailRedirectTo:window.location.origin}});
         if(e2) throw e2;
         if(data.session){onNotice('Your account is ready.');onClose();return;}
         setEmailRequest('verification'); setInfo('Check your email for the verification link to activate your MERK account.');
       } else {
-        const credentials={email:identity.trim().toLowerCase(),password};
+        const credentials={email:identity.trim().toLowerCase(),password,options:{captchaToken:captchaToken||undefined}};
         const {error:e2}=await supabase.auth.signInWithPassword(credentials);
         if(e2) throw e2;
         onNotice('You are signed in to MERK.');
@@ -91,17 +94,18 @@ function AuthModal({ onClose, onNotice }) {
         onClose();
       }
     } catch(err) { setError(err.code==='invalid_credentials'?'Email and password do not match. Check the account details or reset your password.':err.status===429?'Email or request limit reached. Wait before retrying. The administrator may need to configure SMTP.':err.message||'Something went wrong. Please try again.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false);setCaptchaToken('');setCaptchaAttempt(n=>n+1); }
   }
   async function resetPassword() {
     const identity=String(new FormData(formRef.current).get('username')||'');
     if(!identity.trim()) {setError('Enter your email address first.');return;}
     if(busy)return;
+    if(captchaSiteKey&&!captchaToken){setError('Complete the security verification first.');return;}
     if(!formRef.current?.elements.username?.checkValidity()){setError('Enter a valid email address.');return;}
     setBusy(true);setError('');setInfo('');setEmailRequest('');
-    try {const {error:e}=await supabase.auth.resetPasswordForEmail(identity.trim().toLowerCase(),{redirectTo:`${window.location.origin}/reset-password`});if(e)throw e;setEmailRequest('reset');setInfo('If an account exists, password reset instructions will be sent to your email.');}
+    try {const {error:e}=await supabase.auth.resetPasswordForEmail(identity.trim().toLowerCase(),{captchaToken:captchaToken||undefined,redirectTo:`${window.location.origin}/reset-password`});if(e)throw e;setEmailRequest('reset');setInfo('If an account exists, password reset instructions will be sent to your email.');}
     catch(e){setError(e.status===429?'Too many requests. Please wait before requesting another email.':'Could not request a reset email. Please try again later.');}
-    finally{setBusy(false);}
+    finally{setBusy(false);setCaptchaToken('');setCaptchaAttempt(n=>n+1);}
   }
   return <div className="overlay" onClick={onClose}><form className="modal auth-modal" id="merk-auth-form" ref={formRef} autoComplete="on" method="post" onClick={e=>e.stopPropagation()} onSubmit={handleSubmit}>
     <button type="button" className="close" disabled={busy} onClick={onClose}><X/></button>
@@ -117,6 +121,7 @@ function AuthModal({ onClose, onNotice }) {
     </>
     {mode==='register'&&<label><input type="checkbox" name="adult_confirmation" required/> I am at least 18 years old and accept the <a href="/legal/terms.html" target="_blank" rel="noopener noreferrer">Terms of Use</a>.</label>}
 
+    <AuthCaptcha onToken={setCaptchaToken} attempt={captchaAttempt}/>
     {error&&<div className="auth-error" role="alert">{error}</div>}{info&&<div className="auth-info" role="status">{info}{emailRequest&&<div className="auth-mail-help"><strong>Can't find the email?</strong><p>Wait a few minutes, then check Spam or Junk and other inbox tabs. In Gmail, select Not spam if you recognise the email you requested. Check that the sender and link are legitimate before opening. Never share your verification or reset link.</p><a href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Open Gmail</a></div>}</div>}
     <button className="sell submit" type="submit" disabled={busy}>{busy?'Please wait…':mode==='register'?'Create my account':'Sign in'}</button>
     {mode==='login'&&<button type="button" className="auth-reset" onClick={resetPassword} disabled={busy}>Forgot your password?</button>}
@@ -371,10 +376,12 @@ function App() {
       document.removeEventListener('dragstart', onDrag);
     };
   }, [protectHomepage]);
+  const appScroll=useAppScroll(installedApp&&!account&&!detailId&&!authOpen&&!listingOpen&&!help&&!cookieOpen&&!menu&&!safety?.status,searchCriteria);
   if(safety&&['restricted','suspended','banned'].includes(safety.status))return <SafetyNotice record={safety} onLogout={logout}/>;
   return <>
     {safety?.status==='warned'&&<div className="merk-safety-warning" role="alert">Account warning: {safety.reason} · <a href="/legal/terms.html">Marketplace rules</a></div>}
     <header><div className="top wrap"><a className="logo" href="#" onClick={e=>navigate(e,'home')}><span>MERK</span><b>.</b></a><div className="tagline">Ghana’s marketplace</div><nav><a href="#categories" onClick={e=>navigate(e,'categories')}>Categories</a><a href="#how" onClick={e=>{e.preventDefault();setMenu(false);setHelp(true);}}>How it works</a></nav><div className="actions">{session&&<button className="plain" onClick={()=>openAccount('overview')}>My MERK</button>}{session&&<button className="plain" onClick={()=>openInbox()}>Messages</button>}<button className="plain signin" onClick={()=>session?logout():setAuthOpen(true)}>{session?'Sign out':'Sign up / Sign in'}</button><button className="sell" onClick={openSell}><Plus size={17}/> Sell on MERK</button></div>{session&&<HeaderAvatar key={session.user.id} user={session.user} onClick={()=>{setMenu(false);openAccount('profile');}}/>}<button className="mobile-menu" aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>{!session&&<button className="sell mobile-auth" onClick={()=>{setMenu(false);setAuthOpen(true);}}>Sign in / Sign up</button>}</div>{menu&&<div className="mobile-nav"><a href="#categories" onClick={e=>navigate(e,'categories')}>Categories</a><a href="#how" onClick={e=>{e.preventDefault();setMenu(false);setHelp(true);}}>How it works</a>{session&&<button className="plain" onClick={logout}>Sign out</button>}{session&&<button className="plain" onClick={()=>openAccount('overview')}>My MERK</button>}{session&&<button className="plain" onClick={()=>openInbox()}>Messages</button>}<button className="plain" onClick={()=>{setMenu(false);openSell();}}>Sell on MERK</button>{installedApp&&<><button className="plain" onClick={()=>{setMenu(false);setCookieOpen(true);}}>Privacy settings</button><a href="/legal/terms.html">Terms of Use</a><a href="/legal/privacy.html">Privacy Policy</a><a href="/help/faq.html">FAQ</a></>}</div>}</header>
+    <AppRefreshIndicator distance={appScroll.distance} refreshing={appScroll.refreshing}/>
     {!installedApp && <InstallApp visible={!account && !detailId && !searchCriteria}/>}
     <React.Suspense fallback={<main className="wrap merk-route-loading" role="status">Loading page…</main>}>
     {listingOpen&&!session ? <main className="wrap merk-form-page"><button className="plain" onClick={()=>setListingOpen(false)}>← Back</button><h1>Sell on MERK for free</h1><p>Explore the selling process before creating an account. There are no listing fees or sales commissions.</p><h2>Prepare your listing</h2><ol><li>Choose a category and write an accurate title and description.</li><li>Set your price in Ghana cedis and specify your location.</li><li>Prepare original photographs and disclose any defects.</li><li>Create an account when ready and submit for moderation.</li></ol><p>Buyers contact sellers directly. MERK does not process payments. Only approved listings appear publicly.</p><p><a href="/guides/selling-guide.html">Read the selling guide</a> · <a href="/legal/listing-rules.html">Listing rules</a> · <a href="/legal/terms.html">Terms of use</a></p><button className="sell" onClick={()=>setAuthOpen(true)}>Sign in or create an account to post</button> <a href="/browse">Continue browsing</a></main> : listingOpen&&session ? <ListingModal installedApp={installedApp} onClose={()=>setListingOpen(false)} onCreated={loadListings} onNotice={setNotice} categories={categories} categoryError={categoryError} reloadCategories={loadCategories}/> : account==='clients'&&session ? <Clients user={session.user} onClose={()=>openAccount('overview')} onInbox={openInbox}/> : account==='buyer-requests' ? <main className="wrap merk-request-page"><button className="detail-back" onClick={()=>session?openAccount('overview'):navigate(null,'home')}>{session?'← Back':'← Back to Home'}</button><BuyerRequests key={session?.user?.id||"guest"} user={session?.user} onSignIn={()=>setAuthOpen(true)} onOpen={setDetail}/></main> : account&&typeof account==='string'&&account!=='messages' ? (session?<Account installedApp={installedApp} key={session.user.id+':'+account} user={session.user} initial={account} onClose={()=>navigate(null,'home')} onSell={openSell} onTab={openAccount} onBack={()=>account==='favorites'&&new URLSearchParams(window.location.search).get('savedFrom')==='home'?navigate(null,'home'):openAccount('overview')} onChanged={()=>{loadSaved();loadListings();}}/>:<main className="wrap"><p>Sign in to access My MERK.</p><button className="sell" onClick={()=>setAuthOpen(true)}>Sign in</button></main>) : session&&account&&(account==='messages'||typeof account==='object') ? <Inbox user={session.user} initial={account} onClose={()=>openAccount('overview')}/> : detailId ? <ProductDetail key={detailId} id={detailId} onBack={()=>setDetail(null)} onOpen={setDetail} onContact={contact} onSave={favorite} onReport={report} saved={saved} busy={actionBusy} userId={session?.user?.id} onSignIn={()=>setAuthOpen(true)} onInbox={()=>openInbox()} onNotice={setNotice} onClosed={()=>{loadListings();loadSaved();}}/> : searchCriteria ? <SearchResults criteria={searchCriteria} categories={categories} onSearch={openSearch} onHome={()=>navigate(null,'home')} renderCard={renderCard} onRequest={()=>openAccount('buyer-requests')}/> : <main className="merk-shopping-home">
@@ -408,7 +415,7 @@ function App() {
 
     {session&&reviewNotices.length>0&&<aside className="merk-review-notice" role="status"><b>MERK listing review update</b><p>{reviewNotices.length} declined listing(s). Open My listings to read the private reasons.</p><button className="plain" onClick={()=>{openAccount('listings');setReviewNotices([]);}}>View My listings</button><button className="plain" onClick={()=>setReviewNotices([])}>Dismiss</button></aside>}
 
-    {installedApp && !authOpen && !listingOpen && !help && !cookieOpen && <AppNavigation active={account==='favorites'?'saved':account==='messages'||(account&&typeof account==='object')?'messages':account?'profile':'home'} onHome={()=>navigate(null,'home')} onSaved={()=>session?openAccount('favorites','home'):setAuthOpen(true)} onSell={openSell} onMessages={()=>session?openInbox():setAuthOpen(true)} onProfile={()=>session?openAccount('overview'):setAuthOpen(true)}/>}
+    {installedApp && !authOpen && !listingOpen && !help && !cookieOpen && <AppNavigation hidden={appScroll.hidden} active={account==='favorites'?'saved':account==='messages'||(account&&typeof account==='object')?'messages':account?'profile':'home'} onHome={()=>navigate(null,'home')} onSaved={()=>session?openAccount('favorites','home'):setAuthOpen(true)} onSell={openSell} onMessages={()=>session?openInbox():setAuthOpen(true)} onProfile={()=>session?openAccount('overview'):setAuthOpen(true)}/>}
     {authOpen&&<AuthModal onClose={()=>setAuthOpen(false)} onNotice={setNotice}/>}
 
     {cookieOpen&&<aside className="merk-cookie" aria-label="Cookie preferences"><h3>Your privacy on MERK</h3><p>Essential storage keeps MERK working. Optional cookies enable Google Analytics to measure public page visits and remember recent searches and viewed listings for up to 30 days after your last activity. Advertising is not enabled by this choice. Rejecting it does not prevent buying or selling.</p><div className="merk-cookie-actions"><button type="button" onClick={()=>chooseConsent('accepted')}>Accept cookies</button><button type="button" onClick={()=>chooseConsent('rejected')}>Reject cookies</button></div><small>{installedApp?"Change your choice in the menu under Privacy settings.":"Change your choice in the footer."} <a href="/legal/cookies.html">Cookie policy</a> · <a href="/legal/privacy.html">Privacy policy</a></small></aside>}
