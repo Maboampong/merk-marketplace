@@ -29,6 +29,7 @@ export default {async fetch(request,env,ctx){
   if(r.status>=300&&r.status<400&&r.headers.has('Location'))r=await env.ASSETS.fetch(new Request(new URL(r.headers.get('Location'),u),request));
  }else r=await env.ASSETS.fetch(request);
  const h=new Headers(r.headers);
+ if(p==='/ads.txt'&&r.status===200){h.set('Content-Type','text/plain; charset=utf-8');h.set('Cache-Control','public, max-age=300, must-revalidate');}
  if(p==='/reset-password'||p==='/auth/callback')h.set('X-Robots-Tag','noindex, nofollow');
  if(p==='/downloads/merk-marketplace-ghana.apk'){h.set('Content-Type','application/vnd.android.package-archive');h.set('Content-Disposition','attachment; filename="MERK-Marketplace-Ghana.apk"');h.set('X-Content-Type-Options','nosniff');h.set('Cache-Control','public, max-age=0, must-revalidate');h.set('X-Robots-Tag','noindex');}
  if(u.hostname.endsWith('.workers.dev'))h.set('X-Robots-Tag','noindex, nofollow');
