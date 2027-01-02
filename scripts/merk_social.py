@@ -134,6 +134,50 @@ def rotation_candidates(ids, history, queued, now):
         if now-stamp >= dt.timedelta(days=7): repeat.append((stamp,i))
     return fresh or [i for _,i in sorted(repeat)]
 
+GUIDES = [
+    ('used-cars.html', 'Buying a used car in Ghana? Compare the asking price, repairs, registration and insurance with our free vehicle inspection worksheet.'),
+    ('used-phones.html', 'Buying a second-hand phone? Check account locks, battery, screen and charging before paying. Compare two offers with our free worksheet.'),
+    ('renting-property.html', 'Looking for a rental in Ghana? Compare rent, deposits and moving costs with our free rental worksheet before committing.'),
+    ('safe-payments.html', 'Buying or selling online? Learn how to recognise unsafe payment requests and reduce marketplace transaction risks.'),
+    ('selling-guide.html', 'Selling goods in Ghana? Learn how to describe your item clearly and create an effective free listing.'),
+    ('home-appliances.html', 'Buying a second-hand appliance? Read our practical checks before agreeing to a purchase.'),
+    ('used-laptops.html', 'Shopping for a used laptop? Check its condition and specifications before paying.'),
+    ('product-photography.html', 'Selling an item? Learn how to take clear, honest photos that help buyers understand its condition.'),
+    ('pricing-used-goods.html', 'Not sure what to ask for your used goods? Read our guide to setting a fair asking price.'),
+]
+
+def tracked_link(path, service, campaign):
+    return BASE+path+('&' if '?' in path else '?')+'utm_source='+service+'&utm_medium=organic_social&utm_campaign='+campaign
+
+def guide_for_round(service, due, history, now):
+    # Three educational Facebook slots per week; leave all other slots unchanged.
+    if service != 'facebook' or due.hour != 8 or due.weekday() not in (0, 2, 5): return None
+    for path, caption in GUIDES:
+        stamp=history.get('guide:'+path,{}).get('last_at')
+        if stamp:
+            try:
+                if now-dt.datetime.fromisoformat(stamp)<dt.timedelta(days=21): continue
+            except (ValueError,TypeError): continue
+        return path,caption
+    return None
+
+def publish_guide(cid,due,guide,publish,reserve):
+    path,caption=guide
+    # Verify the actual public page, not just a successful API response.
+    body=request(BASE+'/guides/'+path,cap=300_000).decode('utf-8')
+    if '<h1' not in body.lower() or 'MERK' not in body: raise RuntimeError('Guide content verification failed')
+    text=caption+'\nRead the free guide: '+tracked_link('/guides/'+path,'facebook','buyer_guides')+'\n#MERKMarketplace #BuyAndSellGhana'
+    if not publish:
+        out=Path('merk-previews'); out.mkdir(exist_ok=True)
+        (out/('facebook-guide-'+path+'.txt')).write_text(text,encoding='utf-8')
+        print('Read-only guide preview; no posts created'); return None
+    if due<=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=5): return None
+    q='mutation { createPost(input:{text:'+lit(text)+',channelId:'+lit(cid)+',schedulingType:automatic,mode:customScheduled,dueAt:'+lit(due.isoformat())+',metadata:{facebook:{type:post}}}) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }'
+    reserve()
+    r=gql(q)['createPost']
+    if not r.get('post'): raise RuntimeError('Guide post rejected: '+str(r)[:500])
+    return 'guide:'+path,r['post']['id']
+
 def main():
     if not KEY: raise RuntimeError('Missing BUFFER_API_KEY')
     orgs=gql('query { account { organizations { id } } }')['account']['organizations']
@@ -215,10 +259,11 @@ def main():
     failures=[]
     for service,cid,due,marker in targets:
         candidates=rotation_candidates(ids,state.get(cid,{}),queued.get(cid,set()),now)
-        if not candidates: print(service,'no listings eligible yet (queue or seven-day cooldown)'); continue
+        guide=guide_for_round(service,due,state.get(cid,{}),now)
+        if not candidates and not guide: print(service,'no listings eligible yet (queue or seven-day cooldown)'); continue
         # Rotate unsuccessful candidates by day, but prefer a stable backlog order.
         cursor=state.get('_cursor',{}).get(cid,'')
-        if candidates[0] not in state.get(cid,{}):
+        if candidates and candidates[0] not in state.get(cid,{}):
             candidates=[i for i in candidates if i>cursor]+[i for i in candidates if i<=cursor]
         print('Planned:',service,due.isoformat(), 'remaining:',len(candidates))
         try:
@@ -226,16 +271,16 @@ def main():
                 nonlocal parent
                 state.setdefault('_rounds',{}).setdefault(cid,{})[marker]={'status':'pending','due':due.isoformat()}
                 parent=save_state(state,parent)
-            result=publish_one(service,cid,due,marker,candidates,org,publish,reserve=reserve_round)
+            result=publish_guide(cid,due,guide,publish,reserve_round) if guide else publish_one(service,cid,due,marker,candidates,org,publish,reserve=reserve_round)
         except Exception as e:
             print(service,"failed:",str(e)[:300]); failures.append(service); continue
         if result and publish:
             chosen,post=result
             state.setdefault(cid,{})[chosen]={'post':post,'status':'scheduled','last_at':due.isoformat()}
             state.setdefault('_rounds',{}).setdefault(cid,{})[marker]={'post':post,'status':'scheduled','due':due.isoformat()}
-            state.setdefault('_cursor',{})[cid]=chosen
+            if not chosen.startswith('guide:'): state.setdefault('_cursor',{})[cid]=chosen
             parent=save_state(state,parent)
-        elif publish:
+        elif publish and candidates and not guide:
             state.setdefault('_cursor',{})[cid]=candidates[min(4,len(candidates)-1)]
             parent=save_state(state,parent)
 
@@ -280,7 +325,7 @@ def publish_one(service,cid,due,marker,candidates,org,publish,preview_id=None,re
         if chosen or attempts>=5: break
     if not chosen and preview_id: raise RuntimeError('Replacement image unavailable for '+preview_id)
     if not chosen: print('No fresh eligible listing within download budget; skipping round'); return
-    link=BASE+'/?listing='+chosen
+    link=tracked_link('/?listing='+chosen,service,'marketplace_listings')
     print('Selected:',title[:150],link)
     print('Verified downloadable image:',urlsplit(photo).hostname,len(image_bytes),'bytes')
     with tempfile.TemporaryDirectory() as d:
