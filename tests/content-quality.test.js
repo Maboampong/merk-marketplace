@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {qualityFlags,duplicateKey,browseEligible} from '../src/lib/contentQuality.js';
+test('editorial flags are advisory and detect short and linked descriptions',()=>{assert.ok(qualityFlags({title:'Phone',description:'Good'}).length);assert.ok(qualityFlags({title:'Phone',description:'Visit https://example.com'}).some(x=>x.includes('links')));assert.deepEqual(qualityFlags({title:'Phone',description:'The screen has a small scratch near the corner and the original charger is included.'}),[]);});
+test('browse threshold counts distinct listings; duplicate comparison is seller scoped',()=>{assert.equal(browseEligible([{id:'a'},{id:'a'},{id:'b'}]),false);assert.equal(browseEligible([{id:'a'},{id:'b'},{id:'c'}]),true);assert.equal(duplicateKey({seller_id:'a',title:'PHONE!',description:'Good.'}),duplicateKey({seller_id:'a',title:'phone',description:'good'}));assert.notEqual(duplicateKey({seller_id:'a'}),duplicateKey({seller_id:'b'}));});
