@@ -40,6 +40,20 @@
  html:not(.merk-installed) #root .product-grid:has(>.merk-feed-card) { gap:18px; }
  html:not(.merk-installed) #root .merk-feed-card {
    box-sizing:border-box;
-   border:1.5px solid #b5822c !important;
+   border:0 !important;
+   box-shadow:none !important;
  }
+}
+
+/* Neutral desktop feed gutters separate white tiles without outlines. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+ html:not(.merk-installed) #root .merk-masonry,
+ html:not(.merk-installed) #root .product-grid:has(>.merk-feed-card) {
+   background:#f0f2f4;
+   border-radius:9px;
+ }
+ :is(html,body,#root)[data-theme="dark"] .merk-masonry,
+ :is(html,body,#root).dark .merk-masonry,
+ :is(html,body,#root)[data-theme="dark"] .product-grid:has(>.merk-feed-card),
+ :is(html,body,#root).dark .product-grid:has(>.merk-feed-card) { background:#101820; }
 }
